@@ -705,19 +705,24 @@
         var f = activeFlavors[i];
         if (cart[f.name] === undefined) cart[f.name] = 0;
 
+        var isOutOfStock = false;
         var stockBadgeHtml = '';
         if (f.stock > 0) {
           var remStock = Math.max(0, f.remaining !== null && f.remaining !== undefined ? f.remaining : (f.stock - (f.booked || 0)));
+          isOutOfStock = (remStock <= 0);
           var badgeCls = remStock > 0
             ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
             : 'bg-red-50 text-red-600 border border-red-200';
-          stockBadgeHtml = '<span class="inline-block mt-0.5 text-[11px] font-semibold px-2 py-0.5 rounded-full ' + badgeCls + '">เหลือ ' + remStock + '/' + f.stock + ' ซอง</span>';
+          var badgeLabel = remStock > 0
+            ? 'เหลือ ' + remStock + '/' + f.stock + ' ซอง'
+            : 'หมดแล้ว (0/' + f.stock + ' ซอง)';
+          stockBadgeHtml = '<span class="inline-block mt-0.5 text-[11px] font-semibold px-2 py-0.5 rounded-full ' + badgeCls + '">' + badgeLabel + '</span>';
         } else {
           stockBadgeHtml = '<span class="inline-block mt-0.5 text-[11px] text-gray-400">' + (s.price_per_pack || 25) + ' บาท / ซอง • ไม่จำกัดสต๊อก</span>';
         }
 
         var row = document.createElement('div');
-        row.className = 'py-3 flex items-center justify-between gap-2';
+        row.className = 'py-3 flex items-center justify-between gap-2' + (isOutOfStock ? ' opacity-55' : '');
         row.innerHTML =
           '<div class="flex items-center gap-2.5 min-w-0">' +
             '<span class="text-2xl flex-shrink-0">' + escapeHtml(f.icon || '🍘') + '</span>' +
@@ -728,8 +733,8 @@
           '</div>' +
           '<div class="flex items-center gap-2 flex-shrink-0">' +
             '<button type="button" onclick="changeQty(' + i + ', -1)" class="w-9 h-9 rounded-full bg-gray-100 hover:bg-gray-200 active:scale-90 font-bold text-lg text-gray-700 flex items-center justify-center">−</button>' +
-            '<input type="number" id="qty_' + i + '" value="' + cart[f.name] + '" min="0" onchange="setQty(' + i + ', this.value)" class="w-12 text-center font-bold text-gray-800 bg-transparent outline-none">' +
-            '<button type="button" onclick="changeQty(' + i + ', 1)" class="w-9 h-9 rounded-full bg-amber-100 hover:bg-amber-200 active:scale-90 font-bold text-lg text-amber-800 flex items-center justify-center">+</button>' +
+            '<input type="number" id="qty_' + i + '" value="' + cart[f.name] + '" min="0" ' + (isOutOfStock ? 'disabled ' : '') + 'onchange="setQty(' + i + ', this.value)" class="w-12 text-center font-bold text-gray-800 bg-transparent outline-none">' +
+            '<button type="button" ' + (isOutOfStock ? 'disabled ' : '') + 'onclick="changeQty(' + i + ', 1)" class="w-9 h-9 rounded-full ' + (isOutOfStock ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : 'bg-amber-100 hover:bg-amber-200 active:scale-90 text-amber-800') + ' font-bold text-lg flex items-center justify-center">+</button>' +
           '</div>';
         listEl.appendChild(row);
       }
@@ -768,6 +773,19 @@
       if (f.stock > 0 && num > f.remaining) {
         num = f.remaining;
         showAlertBox({ icon: 'warning', title: 'ปรับยอดตามสต๊อกคงเหลือ', text: 'รส' + f.name + ' เหลือเพียง ' + f.remaining + '/' + f.stock + ' ซองครับ' });
+      }
+      var s = appData.settings || {};
+      if (s.auto_close_by_qty && s.remaining_packs !== null) {
+        var otherQty = 0;
+        var flavors = appData.flavors || [];
+        for (var i = 0; i < flavors.length; i++) {
+          if (flavors[i].name !== f.name) otherQty += (cart[flavors[i].name] || 0);
+        }
+        var maxForThis = Math.max(0, s.remaining_packs - otherQty);
+        if (num > maxForThis) {
+          num = maxForThis;
+          showAlertBox({ icon: 'warning', title: 'ปรับยอดตามโควต้ารอบนี้', text: 'รอบนี้เหลืออีก ' + s.remaining_packs + '/' + s.max_packs + ' ซองครับ' });
+        }
       }
       cart[f.name] = num;
       var inputEl = document.getElementById('qty_' + idx);
@@ -998,7 +1016,7 @@
           '</div>' +
           '<div class="flex items-center gap-2 flex-shrink-0">' +
             '<div class="flex items-center gap-1">' +
-              '<input type="number" min="0" value="' + stockVal + '" onchange="onChangeFlavorStock(' + i + ', this.value)" title="จำนวนสต๊อก (0 = ไม่จำกัด)" class="w-16 px-2 py-1 text-right text-xs font-bold rounded-lg border border-gray-300 focus:border-amber-500 outline-none">' +
+              '<input type="number" id="flavorStock_' + i + '" min="0" inputmode="numeric" value="' + stockVal + '" oninput="onChangeFlavorStock(' + i + ', this.value)" onchange="onChangeFlavorStock(' + i + ', this.value)" title="จำนวนสต๊อก (0 = ไม่จำกัด)" class="w-16 px-2 py-1 text-right text-xs font-bold rounded-lg border border-gray-300 focus:border-amber-500 outline-none">' +
               '<span class="text-[11px] text-gray-500">ซอง</span>' +
             '</div>' +
             '<label class="relative inline-flex items-center cursor-pointer">' +
@@ -1037,14 +1055,23 @@
       var statusMap = {};
       var stockMap = {};
       for (var i = 0; i < adminAllFlavors.length; i++) {
+        var inp = document.getElementById('flavorStock_' + i);
+        var val = inp ? (parseInt(inp.value, 10) || 0) : (parseInt(adminAllFlavors[i].stock || 0, 10) || 0);
+        adminAllFlavors[i].stock = Math.max(0, val);
         statusMap[adminAllFlavors[i].name] = adminAllFlavors[i].active;
-        stockMap[adminAllFlavors[i].name] = parseInt(adminAllFlavors[i].stock || 0, 10) || 0;
+        stockMap[adminAllFlavors[i].name] = adminAllFlavors[i].stock;
       }
       setLoading(true, 'กำลังบันทึกรสชาติและสต๊อก...');
       callApi('saveFlavorStatuses', { pin: adminPin, flavorStatusMap: statusMap, flavorStockMap: stockMap })
         .then(function(res) {
           setLoading(false);
-          showAlertBox({ icon: res.success ? 'success' : 'error', title: res.success ? 'บันทึกสำเร็จ' : 'ผิดพลาด', text: res.message });
+          showAlertBox({
+            icon: res.success ? 'success' : 'error',
+            title: res.success ? 'บันทึกสำเร็จ' : 'ผิดพลาด',
+            text: res.message
+          }, function() {
+            if (res && res.success) loadAdminDashboard(document.getElementById('adminDateFilter').value);
+          });
         })
         .catch(function(err) {
           setLoading(false);
