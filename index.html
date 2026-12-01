@@ -73,7 +73,7 @@
       </div>
     </div>
 
-    <!-- หน้าบังคับเพิ่มเพื่อน LINE OA (ทำงานอัตโนมัติเมื่อผูกบอทแล้วและลูกค้ายังไม่เป็นเพื่อน) -->
+    <!-- หน้าบังคับเพิ่มเพื่อน LINE OA -->
     <div id="needFriendCard" class="hidden bg-white rounded-2xl p-6 shadow-sm border-2 border-emerald-200 text-center space-y-4">
       <div class="inline-flex items-center justify-center w-14 h-14 rounded-full bg-emerald-100 text-3xl">💬</div>
       <div class="space-y-1">
@@ -90,10 +90,8 @@
       </div>
     </div>
 
-    <!-- หน้าสั่งซื้อ (เข้าใช้งานด้วยบัญชี LINE อัตโนมัติ) -->
+    <!-- หน้าสั่งซื้อ -->
     <div id="orderFormSection" class="hidden space-y-4">
-
-      <!-- การ์ดบัญชี LINE ลูกค้า -->
       <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-emerald-200 flex items-center gap-3">
         <img id="lineAvatar" src="" alt="LINE" class="w-12 h-12 rounded-full object-cover border-2 border-emerald-400 bg-emerald-50">
         <div class="min-w-0 flex-1">
@@ -105,7 +103,6 @@
         </button>
       </div>
 
-      <!-- เลือกรสชาติและจำนวน -->
       <div class="bg-white rounded-2xl p-4 shadow-sm border border-amber-100">
         <div class="flex items-center justify-between mb-3">
           <h2 class="font-semibold text-sm text-amber-900">🛒 เลือกรสชาติที่มีจำหน่ายรอบนี้</h2>
@@ -114,7 +111,6 @@
         <div id="flavorList" class="divide-y divide-gray-100"></div>
       </div>
 
-      <!-- หมายเหตุเพิ่มเติม (ไม่บังคับกรอก) -->
       <div class="bg-white rounded-2xl p-4 shadow-sm border border-amber-100">
         <label class="block text-xs font-medium text-gray-500 mb-1.5">📝 หมายเหตุ / จุดนัดรับ (ไม่บังคับกรอก)</label>
         <input type="text" id="custNote" placeholder="เว้นว่างไว้ได้ หรือระบุจุดนัดรับเพิ่มเติม" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-amber-500 focus:ring-2 focus:ring-amber-100 outline-none">
@@ -189,7 +185,7 @@
       </div>
       <div id="adminFriendsList" class="space-y-2.5"></div>
     </div>
- 
+
     <!-- แท็บ 3: รสชาติ -->
     <div id="adminTabFlavors" class="hidden space-y-4">
       <div class="bg-white rounded-2xl p-4 shadow-sm border border-amber-100 space-y-3">
@@ -300,6 +296,75 @@
     </div>
   </section>
 
+  <!-- ==================== Modal แก้ไขออร์เดอร์ (แอดมิน) ==================== -->
+  <div id="editOrderModal" class="hidden fixed inset-0 bg-black/50 z-40 flex items-center justify-center p-3">
+    <div class="bg-white w-full max-w-lg rounded-2xl shadow-xl max-h-[90vh] flex flex-col overflow-hidden">
+      <!-- หัว Modal -->
+      <div class="px-4 py-3 bg-amber-600 text-white flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-base">✏️ แก้ไขรายการสั่งซื้อ</h3>
+          <p id="editOrderIdText" class="text-xs text-amber-100">-</p>
+        </div>
+        <button type="button" onclick="closeEditOrderModal()" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center text-sm font-bold">✕</button>
+      </div>
+
+      <!-- เนื้อหา Modal -->
+      <div class="p-4 overflow-y-auto space-y-3 flex-1">
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-medium text-gray-600 mb-1">รอบวันจัดส่ง</label>
+            <input type="date" id="editDeliveryDate" class="w-full px-3 py-2 rounded-xl border border-gray-300 text-sm outline-none focus:border-amber-500">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-600 mb-1">สถานะ</label>
+            <select id="editStatus" class="w-full px-3 py-2 rounded-xl border border-gray-300 text-sm outline-none focus:border-amber-500 bg-white">
+              <option value="รอจัดส่ง">รอจัดส่ง</option>
+              <option value="ชำระเงินแล้ว">ชำระเงินแล้ว</option>
+              <option value="จัดส่งแล้ว">จัดส่งแล้ว</option>
+              <option value="ยกเลิก">ยกเลิก</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-medium text-gray-600 mb-1">ชื่อลูกค้า</label>
+            <input type="text" id="editCustomerName" class="w-full px-3 py-2 rounded-xl border border-gray-300 text-sm outline-none focus:border-amber-500">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-600 mb-1">เบอร์โทรศัพท์</label>
+            <input type="tel" id="editPhone" placeholder="ไม่บังคับ" class="w-full px-3 py-2 rounded-xl border border-gray-300 text-sm outline-none focus:border-amber-500">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-gray-600 mb-1">หมายเหตุ / จุดนัดรับ</label>
+          <input type="text" id="editNote" placeholder="เว้นว่างได้" class="w-full px-3 py-2 rounded-xl border border-gray-300 text-sm outline-none focus:border-amber-500">
+        </div>
+
+        <div class="pt-2 border-t border-gray-100">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold text-amber-900">🛒 แก้ไขจำนวนรสชาติ</span>
+            <span id="editPricePerPackLabel" class="text-[11px] text-gray-500">ซองละ 25 ฿</span>
+          </div>
+          <div id="editFlavorList" class="divide-y divide-gray-100 border border-gray-100 rounded-xl px-3 bg-gray-50/50"></div>
+        </div>
+      </div>
+
+      <!-- ท้าย Modal -->
+      <div class="px-4 py-3 bg-gray-50 border-t border-gray-200 flex items-center justify-between gap-3">
+        <div>
+          <div class="text-xs text-gray-500">รวม <span id="editSumQty" class="font-bold text-gray-800">0</span> ซอง</div>
+          <div class="text-base font-bold text-emerald-700 leading-tight"><span id="editSumPrice">0</span> บาท</div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="closeEditOrderModal()" class="px-3.5 py-2.5 rounded-xl bg-gray-200 hover:bg-gray-300 text-gray-700 text-xs font-semibold transition">ยกเลิก</button>
+          <button type="button" onclick="saveEditedOrder()" class="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow transition">💾 บันทึกการแก้ไข</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script>
     // ================= การตั้งค่าเชื่อมต่อระบบ =================
     var LIFF_ID = '2012894990-gnGQfuIf';
@@ -312,6 +377,11 @@
     var isFriendWithOA = true;
     var friendshipSkipped = false;
     var adminAllFlavors = [];
+    var adminOrdersCache = [];
+    var adminPricePerPack = 25;
+    var editingOrderId = '';
+    var editCart = {};
+    var editFlavorDisplayList = [];
     var cart = {};
     var isAdminMode = false;
     var adminPin = '';
@@ -348,7 +418,6 @@
       return d + ' ' + months[m - 1] + ' ' + (y + 543);
     }
 
-    /* เรียก API ไปยัง Google Apps Script พร้อมตรวจรูปแบบ JSON */
     function callApi(action, payload) {
       return fetch(GAS_API_URL, {
         method: 'POST',
@@ -366,7 +435,6 @@
       });
     }
 
-    /* เปิดหน้าเพิ่มเพื่อน LINE OA */
     function openAddFriendPage() {
       var oaId = appData.lineOaId || FALLBACK_LINE_OA_ID;
       var url = 'https://line.me/R/ti/p/' + encodeURIComponent(oaId);
@@ -381,7 +449,6 @@
       initLiffAndLoad();
     };
 
-    /* เชื่อมต่อ LIFF และข้าม Error จุดที่ 3 อัตโนมัติหาก Channel ยังไม่ได้ผูก Bot */
     function initLiffAndLoad() {
       var currentStep = '1. เริ่มต้น LIFF (liff.init)';
       setLoading(true, 'กำลังเชื่อมต่อบัญชี LINE...');
@@ -406,7 +473,6 @@
                 friendshipSkipped = false;
               })
               .catch(function() {
-                // ข้าม Error จุดที่ 3 เพื่อให้ลูกค้าสั่งซื้อด้วยบัญชี LINE ได้ทันที
                 isFriendWithOA = true;
                 friendshipSkipped = true;
               })
@@ -741,6 +807,7 @@
     function handleAdminButton() {
       if (isAdminMode) {
         isAdminMode = false;
+        closeEditOrderModal();
         document.getElementById('adminView').classList.add('hidden');
         document.getElementById('customerView').classList.remove('hidden');
         document.getElementById('btnToggleAdmin').textContent = '🔒 แอดมิน';
@@ -878,7 +945,9 @@
 
           var st = res.settings || {};
           currentRoundPacksCache = st.current_round_packs || 0;
+          adminPricePerPack = Number(st.price_per_pack || 25);
           adminAllFlavors = res.allFlavors || [];
+          adminOrdersCache = res.orders || [];
 
           var iconMap = {};
           for (var i = 0; i < adminAllFlavors.length; i++) iconMap[adminAllFlavors[i].name] = adminAllFlavors[i].icon || '🍘';
@@ -979,8 +1048,7 @@
 
           var listEl = document.getElementById('adminOrderList');
           listEl.innerHTML = '';
-          var orders = res.orders || [];
-          if (orders.length === 0) {
+          if (adminOrdersCache.length === 0) {
             listEl.innerHTML = '<div class="text-center text-sm text-gray-400 py-8 bg-white rounded-2xl">ยังไม่มีคำสั่งซื้อในรอบนี้</div>';
             return;
           }
@@ -993,8 +1061,8 @@
             'ยกเลิก': 'bg-red-100 text-red-700'
           };
 
-          for (var oIdx = 0; oIdx < orders.length; oIdx++) {
-            var o = orders[oIdx];
+          for (var oIdx = 0; oIdx < adminOrdersCache.length; oIdx++) {
+            var o = adminOrdersCache[oIdx];
             var itemsObj = o.items || {};
             var itemKeys = Object.keys(itemsObj);
             var itemsText = '';
@@ -1018,19 +1086,26 @@
             listEl.innerHTML +=
               '<div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 ' + (o.status === 'ยกเลิก' ? 'opacity-60' : '') + '">' +
                 '<div class="flex items-start justify-between gap-2">' +
-                  '<div>' +
+                  '<div class="min-w-0">' +
                     '<div class="text-xs text-gray-400">' + safeOrderId + ' • ส่ง ' + formatThaiDate(o.deliveryDate, true) + '</div>' +
-                    '<div class="font-bold text-emerald-700 text-base">💬 ' + escapeHtml(o.lineInfo || o.customerName) + '</div>' +
+                    '<div class="font-bold text-emerald-700 text-base truncate">💬 ' + escapeHtml(o.customerName || o.lineInfo) + '</div>' +
+                    (o.phone ? '<div class="text-xs text-gray-500">📞 ' + escapeHtml(o.phone) + '</div>' : '') +
                     (o.note ? '<div class="text-xs text-gray-500">📝 ' + escapeHtml(o.note) + '</div>' : '') +
                   '</div>' +
-                  '<select onchange="changeOrderStatus(\'' + safeOrderId + '\', this.value)" class="text-xs font-semibold px-2 py-1 rounded-lg border-0 outline-none ' + (statusColors[o.status] || 'bg-gray-100') + '">' +
+                  '<select onchange="changeOrderStatus(\'' + safeOrderId + '\', this.value)" class="text-xs font-semibold px-2 py-1 rounded-lg border-0 outline-none flex-shrink-0 ' + (statusColors[o.status] || 'bg-gray-100') + '">' +
                     optionsHtml +
                   '</select>' +
                 '</div>' +
                 '<div class="mt-2.5 flex flex-wrap">' + itemsText + '</div>' +
-                '<div class="mt-2 pt-2 border-t border-gray-100 flex justify-between text-xs font-semibold">' +
-                  '<span class="text-gray-500">รวม ' + o.totalQty + ' ซอง</span>' +
-                  '<span class="text-emerald-700 text-sm">' + Number(o.totalPrice || 0).toLocaleString() + ' บาท</span>' +
+                '<div class="mt-2.5 pt-2.5 border-t border-gray-100 flex items-center justify-between gap-2">' +
+                  '<div class="text-xs font-semibold">' +
+                    '<span class="text-gray-500">รวม ' + o.totalQty + ' ซอง • </span>' +
+                    '<span class="text-emerald-700 text-sm">' + Number(o.totalPrice || 0).toLocaleString() + ' ฿</span>' +
+                  '</div>' +
+                  '<div class="flex items-center gap-1.5">' +
+                    '<button type="button" onclick="openEditOrderModal(' + oIdx + ')" class="text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 px-2.5 py-1 rounded-lg font-medium transition">✏️ แก้ไข</button>' +
+                    '<button type="button" onclick="confirmDeleteOrder(' + oIdx + ')" class="text-xs bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 px-2.5 py-1 rounded-lg font-medium transition">🗑️ ลบ</button>' +
+                  '</div>' +
                 '</div>' +
               '</div>';
           }
@@ -1039,6 +1114,210 @@
           setLoading(false);
           Swal.fire('ผิดพลาด', err && err.message ? err.message : String(err), 'error');
         });
+    }
+
+    /* ==================== แก้ไขและลบออร์เดอร์ (แอดมิน) ==================== */
+
+    function openEditOrderModal(oIdx) {
+      var o = adminOrdersCache[oIdx];
+      if (!o) return;
+
+      editingOrderId = o.orderId;
+      editCart = {};
+      var origItems = o.items || {};
+      var origKeys = Object.keys(origItems);
+      for (var k = 0; k < origKeys.length; k++) {
+        editCart[origKeys[k]] = parseInt(origItems[origKeys[k]] || 0, 10) || 0;
+      }
+
+      document.getElementById('editOrderIdText').textContent = 'เลขที่: ' + o.orderId;
+      document.getElementById('editDeliveryDate').value = o.deliveryDate || '';
+      document.getElementById('editCustomerName').value = o.customerName || o.lineInfo || '';
+      document.getElementById('editPhone').value = o.phone || '';
+      document.getElementById('editNote').value = o.note || '';
+      document.getElementById('editStatus').value = o.status || 'รอจัดส่ง';
+      document.getElementById('editPricePerPackLabel').textContent = 'ซองละ ' + adminPricePerPack + ' ฿';
+
+      var seen = {};
+      var orderedList = [];
+      var activeList = [];
+      var inactiveList = [];
+
+      for (var i = 0; i < adminAllFlavors.length; i++) {
+        var f = adminAllFlavors[i];
+        seen[f.name] = true;
+        if ((editCart[f.name] || 0) > 0) {
+          orderedList.push(f);
+        } else if (f.active) {
+          activeList.push(f);
+        } else {
+          inactiveList.push(f);
+        }
+      }
+      for (var j = 0; j < origKeys.length; j++) {
+        if (!seen[origKeys[j]] && (editCart[origKeys[j]] || 0) > 0) {
+          orderedList.push({ name: origKeys[j], icon: '🍘', active: false });
+        }
+      }
+
+      editFlavorDisplayList = orderedList.concat(activeList).concat(inactiveList);
+      renderEditFlavorList();
+      document.getElementById('editOrderModal').classList.remove('hidden');
+    }
+
+    function closeEditOrderModal() {
+      document.getElementById('editOrderModal').classList.add('hidden');
+      editingOrderId = '';
+    }
+
+    function renderEditFlavorList() {
+      var listEl = document.getElementById('editFlavorList');
+      listEl.innerHTML = '';
+      for (var i = 0; i < editFlavorDisplayList.length; i++) {
+        var f = editFlavorDisplayList[i];
+        var q = editCart[f.name] || 0;
+        var row = document.createElement('div');
+        row.className = 'py-2 flex items-center justify-between gap-2';
+        row.innerHTML =
+          '<div class="flex items-center gap-2 min-w-0">' +
+            '<span class="text-lg">' + escapeHtml(f.icon || '🍘') + '</span>' +
+            '<div class="min-w-0">' +
+              '<div class="text-xs font-medium truncate ' + (q > 0 ? 'text-amber-900 font-bold' : 'text-gray-700') + '">รส' + escapeHtml(f.name) + '</div>' +
+              (!f.active ? '<div class="text-[10px] text-gray-400">ปิดขายชั่วคราว</div>' : '') +
+            '</div>' +
+          '</div>' +
+          '<div class="flex items-center gap-1.5 flex-shrink-0">' +
+            '<button type="button" onclick="changeEditQty(' + i + ', -1)" class="w-8 h-8 rounded-full bg-white border border-gray-200 hover:bg-gray-100 font-bold text-base text-gray-700 flex items-center justify-center">−</button>' +
+            '<input type="number" id="editQty_' + i + '" value="' + q + '" min="0" onchange="setEditQty(' + i + ', this.value)" class="w-11 text-center font-bold text-sm text-gray-800 bg-transparent outline-none">' +
+            '<button type="button" onclick="changeEditQty(' + i + ', 1)" class="w-8 h-8 rounded-full bg-amber-100 hover:bg-amber-200 font-bold text-base text-amber-800 flex items-center justify-center">+</button>' +
+          '</div>';
+        listEl.appendChild(row);
+      }
+      updateEditOrderTotals();
+    }
+
+    function changeEditQty(idx, delta) {
+      var f = editFlavorDisplayList[idx];
+      if (!f) return;
+      var nextVal = Math.max(0, (editCart[f.name] || 0) + delta);
+      editCart[f.name] = nextVal;
+      var inputEl = document.getElementById('editQty_' + idx);
+      if (inputEl) inputEl.value = nextVal;
+      updateEditOrderTotals();
+    }
+
+    function setEditQty(idx, val) {
+      var f = editFlavorDisplayList[idx];
+      if (!f) return;
+      var num = Math.max(0, parseInt(val, 10) || 0);
+      editCart[f.name] = num;
+      var inputEl = document.getElementById('editQty_' + idx);
+      if (inputEl) inputEl.value = num;
+      updateEditOrderTotals();
+    }
+
+    function updateEditOrderTotals() {
+      var totalQty = 0;
+      for (var i = 0; i < editFlavorDisplayList.length; i++) {
+        totalQty += (editCart[editFlavorDisplayList[i].name] || 0);
+      }
+      var totalPrice = totalQty * adminPricePerPack;
+      document.getElementById('editSumQty').textContent = totalQty;
+      document.getElementById('editSumPrice').textContent = totalPrice.toLocaleString();
+    }
+
+    function saveEditedOrder() {
+      if (!editingOrderId) return;
+
+      var deliveryDate = document.getElementById('editDeliveryDate').value;
+      var customerName = document.getElementById('editCustomerName').value.trim();
+      var phone = document.getElementById('editPhone').value.trim();
+      var note = document.getElementById('editNote').value.trim();
+      var status = document.getElementById('editStatus').value;
+
+      if (!deliveryDate) return Swal.fire('กรุณาเลือกวันส่ง', 'โปรดระบุรอบวันจัดส่งครับ', 'warning');
+      if (!customerName) return Swal.fire('กรุณากรอกชื่อลูกค้า', 'โปรดระบุชื่อลูกค้าครับ', 'warning');
+
+      var itemsToSave = {};
+      var totalQty = 0;
+      for (var i = 0; i < editFlavorDisplayList.length; i++) {
+        var fName = editFlavorDisplayList[i].name;
+        var q = editCart[fName] || 0;
+        if (q > 0) {
+          itemsToSave[fName] = q;
+          totalQty += q;
+        }
+      }
+
+      if (totalQty <= 0) {
+        return Swal.fire('ยังไม่ได้เลือกสินค้า', 'กรุณาระบุจำนวนสินค้าอย่างน้อย 1 ซอง หรือใช้ปุ่มลบรายการแทนครับ', 'warning');
+      }
+
+      setLoading(true, 'กำลังบันทึกการแก้ไขออร์เดอร์...');
+      callApi('editOrder', {
+        pin: adminPin,
+        orderData: {
+          orderId: editingOrderId,
+          deliveryDate: deliveryDate,
+          customerName: customerName,
+          phone: phone,
+          note: note,
+          status: status,
+          items: itemsToSave
+        }
+      })
+        .then(function(res) {
+          setLoading(false);
+          if (res && res.success) {
+            closeEditOrderModal();
+            Swal.fire({ icon: 'success', title: 'บันทึกการแก้ไขสำเร็จ', text: res.message, timer: 1400, showConfirmButton: false });
+            loadAdminDashboard(document.getElementById('adminDateFilter').value);
+          } else {
+            Swal.fire('ผิดพลาด', (res && res.message) ? res.message : 'แก้ไขไม่สำเร็จ', 'error');
+          }
+        })
+        .catch(function(err) {
+          setLoading(false);
+          Swal.fire('ผิดพลาด', err && err.message ? err.message : String(err), 'error');
+        });
+    }
+
+    function confirmDeleteOrder(oIdx) {
+      var o = adminOrdersCache[oIdx];
+      if (!o) return;
+
+      Swal.fire({
+        icon: 'warning',
+        title: 'ยืนยันลบรายการนี้?',
+        html:
+          '<div class="text-sm text-gray-700 space-y-1">' +
+            '<div>เลขที่: <b>' + escapeHtml(o.orderId) + '</b></div>' +
+            '<div>ลูกค้า: <b>' + escapeHtml(o.customerName || o.lineInfo) + '</b></div>' +
+            '<div>จำนวน: <b>' + o.totalQty + ' ซอง (' + Number(o.totalPrice || 0).toLocaleString() + ' บาท)</b></div>' +
+            '<p class="text-xs text-red-600 pt-2">การลบจะนำข้อมูลออกจาก Google Sheets ถาวรและไม่สามารถกู้คืนได้</p>' +
+          '</div>',
+        showCancelButton: true,
+        confirmButtonText: '🗑️ ยืนยันลบถาวร',
+        cancelButtonText: 'ยกเลิก',
+        confirmButtonColor: '#dc2626'
+      }).then(function(result) {
+        if (!result.isConfirmed) return;
+        setLoading(true, 'กำลังลบออร์เดอร์...');
+        callApi('deleteOrder', { pin: adminPin, orderId: o.orderId })
+          .then(function(res) {
+            setLoading(false);
+            if (res && res.success) {
+              Swal.fire({ icon: 'success', title: 'ลบเรียบร้อยแล้ว', text: res.message, timer: 1400, showConfirmButton: false });
+              loadAdminDashboard(document.getElementById('adminDateFilter').value);
+            } else {
+              Swal.fire('ผิดพลาด', (res && res.message) ? res.message : 'ลบไม่สำเร็จ', 'error');
+            }
+          })
+          .catch(function(err) {
+            setLoading(false);
+            Swal.fire('ผิดพลาด', err && err.message ? err.message : String(err), 'error');
+          });
+      });
     }
 
     function saveSettings() {
