@@ -7,6 +7,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <!-- QR Code Generator (สร้าง QR พร้อมเพย์ตรงในเครื่อง) -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
   <!-- LINE LIFF SDK v2 -->
   <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <style>
@@ -18,14 +20,19 @@
 
   <!-- Header -->
   <header class="bg-gradient-to-r from-amber-600 to-orange-500 text-white shadow-md sticky top-0 z-30">
-    <div class="max-w-lg mx-auto px-4 py-3 flex items-center justify-between">
-      <div>
-        <h1 class="text-lg font-bold tracking-wide">🍘 ข้าวเกรียบคุณเต้</h1>
+    <div class="max-w-lg mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div class="min-w-0">
+        <h1 class="text-lg font-bold tracking-wide truncate">🍘 ข้าวเกรียบคุณเต้</h1>
         <p class="text-xs text-amber-100">อร่อยจนหยุดไม่อยู่ • พรีออร์เดอร์</p>
       </div>
-      <button id="btnToggleAdmin" onclick="handleAdminButton()" class="text-xs bg-white/20 hover:bg-white/30 px-3 py-1.5 rounded-full backdrop-blur-sm transition">
-        🔒 แอดมิน
-      </button>
+      <div class="flex items-center gap-1.5 flex-shrink-0">
+        <button id="btnMyOrders" onclick="openMyOrdersModal()" class="text-xs bg-white/20 hover:bg-white/30 px-2.5 py-1.5 rounded-full backdrop-blur-sm transition">
+          📦 ออร์เดอร์ฉัน
+        </button>
+        <button id="btnToggleAdmin" onclick="handleAdminButton()" class="text-xs bg-white/20 hover:bg-white/30 px-2.5 py-1.5 rounded-full backdrop-blur-sm transition">
+          🔒 แอดมิน
+        </button>
+      </div>
     </div>
   </header>
 
@@ -112,6 +119,27 @@
         <div id="flavorList" class="divide-y divide-gray-100"></div>
       </div>
 
+      <!-- เลือกวิธีการชำระเงิน -->
+      <div id="paymentMethodCard" class="bg-white rounded-2xl p-4 shadow-sm border border-amber-100 space-y-2.5">
+        <label class="block text-xs font-semibold text-amber-900">💳 วิธีชำระเงิน</label>
+        <div class="grid grid-cols-1 gap-2">
+          <label class="flex items-center gap-3 p-3 rounded-xl border border-amber-200 bg-amber-50/50 cursor-pointer">
+            <input type="radio" name="paymentMethod" id="payPromptPay" value="พร้อมเพย์" checked class="w-4 h-4 accent-amber-600">
+            <div class="flex-1">
+              <div class="text-sm font-semibold text-gray-800">📱 โอนพร้อมเพย์ (QR Code ล็อกยอด)</div>
+              <div class="text-[11px] text-gray-500">สแกนจ่ายและแนบสลิปได้ทันทีหลังกดยืนยัน</div>
+            </div>
+          </label>
+          <label id="codOptionRow" class="flex items-center gap-3 p-3 rounded-xl border border-gray-200 hover:border-amber-200 cursor-pointer">
+            <input type="radio" name="paymentMethod" id="payCod" value="จ่ายตอนรับสินค้า" class="w-4 h-4 accent-amber-600">
+            <div class="flex-1">
+              <div class="text-sm font-semibold text-gray-800">💵 จ่ายตอนรับสินค้า / โอนทีหลัง</div>
+              <div class="text-[11px] text-gray-500">จองไว้ก่อน แล้วชำระเมื่อรับของหรือแจ้งโอนในเมนู "ออร์เดอร์ฉัน"</div>
+            </div>
+          </label>
+        </div>
+      </div>
+
       <div class="bg-white rounded-2xl p-4 shadow-sm border border-amber-100">
         <label class="block text-xs font-medium text-gray-500 mb-1.5">📝 หมายเหตุ / จุดนัดรับ (ไม่บังคับกรอก)</label>
         <input type="text" id="custNote" placeholder="เว้นว่างไว้ได้ หรือระบุจุดนัดรับเพิ่มเติม" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-amber-500 focus:ring-2 focus:ring-amber-100 outline-none">
@@ -129,6 +157,81 @@
       <button onclick="submitCustomerOrder()" class="flex-1 max-w-[220px] bg-amber-600 hover:bg-amber-700 active:scale-95 text-white font-semibold py-3 px-4 rounded-xl shadow transition">
         ยืนยันสั่งพรีออร์เดอร์
       </button>
+    </div>
+  </div>
+
+  <!-- ==================== Modal ชำระเงิน PromptPay QR + แนบสลิป ==================== -->
+  <div id="paymentModal" class="hidden fixed inset-0 bg-black/60 z-40 flex items-center justify-center p-3">
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3 bg-emerald-600 text-white flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-base">💳 ชำระเงินผ่านพร้อมเพย์</h3>
+          <p id="payModalOrderId" class="text-xs text-emerald-100">-</p>
+        </div>
+        <button type="button" onclick="closePaymentModal()" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center text-sm font-bold">✕</button>
+      </div>
+
+      <div class="p-4 overflow-y-auto space-y-3.5 flex-1">
+        <!-- ยอดโอน -->
+        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-center">
+          <div class="text-xs text-emerald-700">ยอดที่ต้องชำระ</div>
+          <div class="text-2xl font-bold text-emerald-700"><span id="payModalAmount">0</span> บาท</div>
+          <div id="payModalAccountName" class="text-xs text-gray-600 mt-0.5">-</div>
+        </div>
+
+        <!-- กล่อง QR Code -->
+        <div id="qrBoxContainer" class="text-center space-y-2">
+          <div class="inline-block bg-white p-3 rounded-2xl border-2 border-blue-100 shadow-sm">
+            <div class="text-[11px] font-bold text-blue-900 mb-1.5 tracking-wide">Thai QR Payment • PromptPay</div>
+            <img id="payQrImage" src="" alt="PromptPay QR" class="w-52 h-52 mx-auto object-contain">
+          </div>
+          <p class="text-[11px] text-gray-500">แตะค้างที่รูป QR เพื่อบันทึก หรือแคปหน้าจอไปสแกนในแอปธนาคารได้เลย</p>
+        </div>
+
+        <!-- กรณีแอดมินยังไม่ใส่เบอร์พร้อมเพย์ -->
+        <div id="noPromptPayNotice" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-800 text-center">
+          ทางร้านยังไม่ได้ตั้งค่าหมายเลขพร้อมเพย์ กรุณาโอนตามเลขบัญชีด้านล่างหรือสอบถามทางแชท LINE ครับ
+        </div>
+
+        <!-- ข้อมูลเลขบัญชีสำหรับคัดลอก -->
+        <div class="bg-gray-50 border border-gray-200 rounded-xl p-3 space-y-1.5 text-xs">
+          <div id="payPromptPayRow" class="flex items-center justify-between gap-2">
+            <span class="text-gray-500">พร้อมเพย์: <b id="payPromptPayNumber" class="text-gray-800">-</b></span>
+            <button type="button" onclick="copyPromptPayId()" class="bg-white border border-gray-300 hover:bg-gray-100 px-2.5 py-1 rounded-lg text-[11px] font-semibold text-gray-700">คัดลอก</button>
+          </div>
+          <div id="payBankInfoRow" class="hidden text-gray-600 pt-1 border-t border-gray-200">
+            🏦 <span id="payBankInfoText"></span>
+          </div>
+        </div>
+
+        <!-- อัปโหลดสลิป -->
+        <div class="border-2 border-dashed border-emerald-300 rounded-xl p-3.5 bg-emerald-50/40 space-y-2.5">
+          <label class="block text-xs font-bold text-emerald-800">📎 แนบสลิปโอนเงิน</label>
+          <input type="file" id="slipFileInput" accept="image/*" onchange="onSelectSlipFile(this)" class="block w-full text-xs text-gray-600 file:mr-2.5 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-600 file:text-white hover:file:bg-emerald-700">
+          <div id="slipPreviewBox" class="hidden text-center pt-1">
+            <img id="slipPreviewImg" src="" alt="ตัวอย่างสลิป" class="max-h-52 mx-auto rounded-xl border border-emerald-200 shadow-sm">
+          </div>
+        </div>
+      </div>
+
+      <div class="px-4 py-3 bg-gray-50 border-t border-gray-200 flex items-center gap-2">
+        <button type="button" onclick="closePaymentModal()" class="px-3.5 py-2.5 rounded-xl bg-gray-200 hover:bg-gray-300 text-gray-700 text-xs font-semibold transition">โอนทีหลัง</button>
+        <button type="button" id="btnSubmitSlip" onclick="submitSlipUpload()" class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow transition">✅ ส่งสลิปยืนยันการโอน</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== Modal ประวัติออร์เดอร์ของฉัน (ลูกค้า) ==================== -->
+  <div id="myOrdersModal" class="hidden fixed inset-0 bg-black/60 z-40 flex items-center justify-center p-3">
+    <div class="bg-white w-full max-w-lg rounded-2xl shadow-xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3 bg-amber-600 text-white flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-base">📦 ออร์เดอร์ของฉัน</h3>
+          <p class="text-xs text-amber-100">เช็กสถานะรอบส่งและแนบสลิปย้อนหลังได้</p>
+        </div>
+        <button type="button" onclick="closeMyOrdersModal()" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center text-sm font-bold">✕</button>
+      </div>
+      <div id="myOrdersList" class="p-4 overflow-y-auto space-y-3 flex-1 bg-amber-50/40"></div>
     </div>
   </div>
 
@@ -229,6 +332,30 @@
           <label class="relative inline-flex items-center cursor-pointer">
             <input type="checkbox" id="setIsOpen" class="sr-only peer">
             <div class="w-12 h-6 bg-gray-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:bg-emerald-500 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all"></div>
+          </label>
+        </div>
+
+        <!-- ตั้งค่าการรับชำระเงิน (PromptPay) -->
+        <div class="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4 space-y-3">
+          <div>
+            <h3 class="text-sm font-bold text-emerald-900">💳 ตั้งค่าการรับชำระเงิน (PromptPay QR)</h3>
+            <p class="text-[11px] text-gray-500">ระบบจะสร้าง QR พร้อมเพย์ล็อกยอดเงินตามออร์เดอร์ให้อัตโนมัติ</p>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-600 mb-1">หมายเลขพร้อมเพย์ (เบอร์มือถือ 10 หลัก / บัตร ปชช. 13 หลัก)</label>
+            <input type="tel" id="setPromptPayId" placeholder="เช่น 0805914496" class="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-600 mb-1">ชื่อบัญชีรับเงิน</label>
+            <input type="text" id="setPromptPayName" placeholder="เช่น นายสมชาย ... (ข้าวเกรียบคุณเต้)" class="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-600 mb-1">เลขบัญชีธนาคารเพิ่มเติม (ไม่บังคับ)</label>
+            <input type="text" id="setBankInfo" placeholder="เช่น กสิกรไทย 123-4-56789-0" class="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white outline-none">
+          </div>
+          <label class="flex items-center gap-2.5 pt-1 cursor-pointer">
+            <input type="checkbox" id="setAllowCod" class="w-5 h-5 accent-emerald-600 rounded">
+            <span class="text-xs font-semibold text-gray-800">อนุญาตให้ลูกค้าเลือก "จ่ายตอนรับสินค้า / โอนทีหลัง" ได้</span>
           </label>
         </div>
 
@@ -371,7 +498,7 @@
   <script>
     // ================= การตั้งค่าเชื่อมต่อระบบ =================
     var LIFF_ID = '2012894990-gnGQfuIf';
-    var GAS_API_URL = 'https://script.google.com/macros/s/AKfycbw5S6AvHNpinvxg8B5SJVilpKwEDCH7m1tmkRUu6N2m4fUOlV3dHsyrGvx01qIR7ZBQ/exec';
+    var GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzXSmvcvQYGsuRuAyKbgw4-qPtRQXxTu3d74V9gWbj0G1yUIbQkBa_yZH_IEBY6oZKifA/exec';
     var FALLBACK_LINE_OA_ID = '@449mlynb';
     // ========================================================
 
@@ -389,6 +516,11 @@
     var isAdminMode = false;
     var adminPin = '';
     var currentRoundPacksCache = 0;
+
+    // ตัวแปรระบบชำระเงิน
+    var activePaymentOrder = null;
+    var pendingSlipBase64 = '';
+    var pendingSlipMime = 'image/jpeg';
 
     function setLoading(show, text) {
       var el = document.getElementById('loadingOverlay');
@@ -459,6 +591,54 @@
           }
         });
       });
+    }
+
+    /* ================= สร้าง PromptPay EMVCo QR Payload ================= */
+    function formatTlv(id, val) {
+      var len = ('00' + String(val.length)).slice(-2);
+      return id + len + val;
+    }
+
+    function crc16ccitt(str) {
+      var crc = 0xFFFF;
+      for (var i = 0; i < str.length; i++) {
+        crc ^= (str.charCodeAt(i) << 8);
+        for (var j = 0; j < 8; j++) {
+          if ((crc & 0x8000) !== 0) {
+            crc = ((crc << 1) ^ 0x1021) & 0xFFFF;
+          } else {
+            crc = (crc << 1) & 0xFFFF;
+          }
+        }
+      }
+      return ('0000' + crc.toString(16).toUpperCase()).slice(-4);
+    }
+
+    function generatePromptPayPayload(target, amount) {
+      var digits = String(target || '').replace(/[^0-9]/g, '');
+      var targetField = '';
+      if (digits.length >= 15) {
+        targetField = formatTlv('03', digits.slice(0, 15));
+      } else if (digits.length === 13) {
+        targetField = formatTlv('02', digits);
+      } else if (digits.length === 10 && digits.charAt(0) === '0') {
+        targetField = formatTlv('01', '0066' + digits.substring(1));
+      } else {
+        return '';
+      }
+
+      var merchantInfo = formatTlv('00', 'A000000677010111') + targetField;
+      var amtNum = Number(amount || 0);
+      var payload =
+        formatTlv('00', '01') +
+        formatTlv('01', amtNum > 0 ? '12' : '11') +
+        formatTlv('29', merchantInfo) +
+        formatTlv('53', '764') +
+        (amtNum > 0 ? formatTlv('54', amtNum.toFixed(2)) : '') +
+        formatTlv('58', 'TH') +
+        '6304';
+
+      return payload + crc16ccitt(payload);
     }
 
     function openAddFriendPage() {
@@ -587,7 +767,6 @@
         });
     }
 
-    /* คืนจำนวนสูงสุดที่รสนั้นสั่งได้จริง (รวมสต๊อกรายรสและเพดาน max_packs) */
     function getFlavorMaxAllowed(flavorObj) {
       if (!flavorObj) return 999999;
       if (flavorObj.effectiveRemaining !== null && flavorObj.effectiveRemaining !== undefined) {
@@ -606,6 +785,15 @@
       document.getElementById('displayDeliveryDate').textContent = formatThaiDate(s.delivery_date, true);
       document.getElementById('displayRoundNote').textContent = s.round_note || '';
       document.getElementById('priceTag').textContent = 'ซองละ ' + (s.price_per_pack || 25) + ' ฿';
+
+      // จัดการตัวเลือกจ่ายตอนรับสินค้า
+      var allowCod = (s.allow_cod !== false);
+      var codRow = document.getElementById('codOptionRow');
+      if (codRow) codRow.classList.toggle('hidden', !allowCod);
+      if (!allowCod) {
+        var ppRadio = document.getElementById('payPromptPay');
+        if (ppRadio) ppRadio.checked = true;
+      }
 
       var badge = document.getElementById('badgeStatus');
       var closedBanner = document.getElementById('closedBanner');
@@ -802,12 +990,21 @@
       document.getElementById('sumPrice').textContent = totalPrice.toLocaleString();
     }
 
+    function getSelectedPaymentMethod() {
+      var codRadio = document.getElementById('payCod');
+      if (codRadio && codRadio.checked && appData.settings && appData.settings.allow_cod !== false) {
+        return 'จ่ายตอนรับสินค้า';
+      }
+      return 'พร้อมเพย์';
+    }
+
     function submitCustomerOrder() {
       if (!lineProfile || !lineProfile.userId) {
         return showAlertBox({ icon: 'warning', title: 'ไม่พบบัญชี LINE', text: 'กรุณาเปิดหน้าสั่งซื้อผ่านแอป LINE ใหม่อีกครั้งครับ' });
       }
 
       var note = document.getElementById('custNote').value.trim();
+      var paymentMethod = getSelectedPaymentMethod();
       var totalQty = 0;
       var summaryHtml = '';
       var orderItems = {};
@@ -854,6 +1051,7 @@
           '<div class="text-left bg-amber-50 p-3 rounded-xl border border-amber-200 space-y-1">' +
             '<div class="text-xs text-amber-800 font-semibold">รอบจัดส่ง: ' + formatThaiDate(s.delivery_date, true) + '</div>' +
             '<div class="text-sm font-bold text-emerald-700">💬 ' + escapeHtml(lineProfile.displayName) + '</div>' +
+            '<div class="text-xs text-gray-600">💳 ชำระเงิน: <b>' + escapeHtml(paymentMethod) + '</b></div>' +
             '<hr class="my-1.5 border-amber-200">' +
             summaryHtml +
             '<hr class="my-1.5 border-amber-200">' +
@@ -875,6 +1073,7 @@
           linePictureUrl: lineProfile.pictureUrl || '',
           phone: '',
           note: note,
+          paymentMethod: paymentMethod,
           items: orderItems
         })
           .then(function(res) {
@@ -883,21 +1082,26 @@
               cart = {};
               document.getElementById('custNote').value = '';
               var o = res.order || {};
-              var successText =
-                'เลขที่ออร์เดอร์: ' + (o.orderId || '-') +
-                '\nบัญชี LINE: ' + (o.lineDisplayName || lineProfile.displayName) +
-                '\nรอบส่ง: ' + formatThaiDate(o.deliveryDate, true) +
-                '\nยอดรวม: ' + Number(o.totalPrice || totalPrice).toLocaleString() + ' บาท';
-
-              showAlertBox({
-                icon: 'success',
-                title: 'สั่งพรีออร์เดอร์สำเร็จ!',
-                text: successText,
-                confirmButtonText: 'เรียบร้อย',
-                confirmButtonColor: '#059669'
-              }, function() {
+              if (paymentMethod === 'พร้อมเพย์') {
                 loadInitialDataOnly();
-              });
+                openPaymentModal(o);
+              } else {
+                var successText =
+                  'เลขที่ออร์เดอร์: ' + (o.orderId || '-') +
+                  '\nบัญชี LINE: ' + (o.lineDisplayName || lineProfile.displayName) +
+                  '\nรอบส่ง: ' + formatThaiDate(o.deliveryDate, true) +
+                  '\nยอดรวม: ' + Number(o.totalPrice || totalPrice).toLocaleString() + ' บาท (จ่ายตอนรับสินค้า)';
+
+                showAlertBox({
+                  icon: 'success',
+                  title: 'สั่งพรีออร์เดอร์สำเร็จ!',
+                  text: successText,
+                  confirmButtonText: 'เรียบร้อย',
+                  confirmButtonColor: '#059669'
+                }, function() {
+                  loadInitialDataOnly();
+                });
+              }
             } else {
               showAlertBox({
                 icon: 'error',
@@ -919,6 +1123,266 @@
       });
     }
 
+    /* ==================== ระบบชำระเงิน PromptPay QR + แนบสลิป ==================== */
+
+    function openPaymentModal(orderObj) {
+      activePaymentOrder = orderObj;
+      pendingSlipBase64 = '';
+      pendingSlipMime = 'image/jpeg';
+
+      var fileInput = document.getElementById('slipFileInput');
+      if (fileInput) fileInput.value = '';
+      document.getElementById('slipPreviewBox').classList.add('hidden');
+      document.getElementById('slipPreviewImg').src = '';
+
+      var s = appData.settings || {};
+      var ppId = String(s.promptpay_id || '').trim();
+      var ppName = s.promptpay_name || 'ข้าวเกรียบคุณเต้';
+      var bankInfo = String(s.bank_info || '').trim();
+      var amount = Number(orderObj.totalPrice || 0);
+
+      document.getElementById('payModalOrderId').textContent = 'ออร์เดอร์: ' + (orderObj.orderId || '-');
+      document.getElementById('payModalAmount').textContent = amount.toLocaleString();
+      document.getElementById('payModalAccountName').textContent = 'ชื่อบัญชี: ' + ppName;
+
+      var ppRow = document.getElementById('payPromptPayRow');
+      var bankRow = document.getElementById('payBankInfoRow');
+      if (bankInfo) {
+        bankRow.classList.remove('hidden');
+        document.getElementById('payBankInfoText').textContent = bankInfo;
+      } else {
+        bankRow.classList.add('hidden');
+      }
+
+      var qrBox = document.getElementById('qrBoxContainer');
+      var noPpBox = document.getElementById('noPromptPayNotice');
+      var payload = generatePromptPayPayload(ppId, amount);
+
+      if (payload) {
+        qrBox.classList.remove('hidden');
+        noPpBox.classList.add('hidden');
+        ppRow.classList.remove('hidden');
+        document.getElementById('payPromptPayNumber').textContent = ppId;
+
+        var qrImg = document.getElementById('payQrImage');
+        if (typeof QRCode !== 'undefined' && QRCode && typeof QRCode.toDataURL === 'function') {
+          QRCode.toDataURL(payload, { width: 260, margin: 2 }, function(err, url) {
+            if (!err && url) {
+              qrImg.src = url;
+            } else {
+              qrImg.src = 'https://api.qrserver.com/v1/create-qr-code/?size=260x260&data=' + encodeURIComponent(payload);
+            }
+          });
+        } else {
+          qrImg.src = 'https://api.qrserver.com/v1/create-qr-code/?size=260x260&data=' + encodeURIComponent(payload);
+        }
+      } else {
+        qrBox.classList.add('hidden');
+        noPpBox.classList.remove('hidden');
+        ppRow.classList.toggle('hidden', !ppId);
+        document.getElementById('payPromptPayNumber').textContent = ppId || '-';
+      }
+
+      document.getElementById('paymentModal').classList.remove('hidden');
+    }
+
+    function closePaymentModal() {
+      document.getElementById('paymentModal').classList.add('hidden');
+      activePaymentOrder = null;
+      pendingSlipBase64 = '';
+    }
+
+    function copyPromptPayId() {
+      var ppId = (appData.settings && appData.settings.promptpay_id) ? appData.settings.promptpay_id : '';
+      if (!ppId) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(ppId).then(function() {
+          showAlertBox({ icon: 'success', title: 'คัดลอกเลขพร้อมเพย์แล้ว', text: ppId, timer: 1200, showConfirmButton: false });
+        }).catch(function() {
+          window.prompt('คัดลอกเลขพร้อมเพย์:', ppId);
+        });
+      } else {
+        window.prompt('คัดลอกเลขพร้อมเพย์:', ppId);
+      }
+    }
+
+    /* บีบอัดรูปสลิปฝั่งหน้าเว็บก่อนอัปโหลดเพื่อให้ส่งไวบนมือถือ */
+    function onSelectSlipFile(input) {
+      var file = input && input.files && input.files[0];
+      if (!file) {
+        pendingSlipBase64 = '';
+        document.getElementById('slipPreviewBox').classList.add('hidden');
+        return;
+      }
+
+      var reader = new FileReader();
+      reader.onload = function(e) {
+        var img = new Image();
+        img.onload = function() {
+          var maxDim = 1000;
+          var w = img.width;
+          var h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) {
+              h = Math.round((h * maxDim) / w);
+              w = maxDim;
+            } else {
+              w = Math.round((w * maxDim) / h);
+              h = maxDim;
+            }
+          }
+          var canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          var ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+
+          var compressedDataUrl = canvas.toDataURL('image/jpeg', 0.78);
+          pendingSlipBase64 = compressedDataUrl;
+          pendingSlipMime = 'image/jpeg';
+          document.getElementById('slipPreviewImg').src = compressedDataUrl;
+          document.getElementById('slipPreviewBox').classList.remove('hidden');
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function submitSlipUpload() {
+      if (!activePaymentOrder || !activePaymentOrder.orderId) return;
+      if (!pendingSlipBase64) {
+        return showAlertBox({ icon: 'warning', title: 'กรุณาเลือกรูปสลิป', text: 'โปรดแนบรูปสลิปการโอนเงินก่อนกดส่งครับ' });
+      }
+
+      setLoading(true, 'กำลังอัปโหลดสลิปและแจ้งทางร้าน...');
+      callApi('uploadPaymentSlip', {
+        orderId: activePaymentOrder.orderId,
+        lineUserId: lineProfile ? lineProfile.userId : '',
+        imageBase64: pendingSlipBase64,
+        mimeType: pendingSlipMime
+      })
+        .then(function(res) {
+          setLoading(false);
+          if (res && res.success) {
+            closePaymentModal();
+            showAlertBox({
+              icon: 'success',
+              title: 'ส่งสลิปเรียบร้อยแล้ว!',
+              text: res.message,
+              confirmButtonText: 'เรียบร้อย',
+              confirmButtonColor: '#059669'
+            }, function() {
+              if (!document.getElementById('myOrdersModal').classList.contains('hidden')) {
+                loadMyOrdersList();
+              }
+            });
+          } else {
+            showAlertBox({ icon: 'error', title: 'ส่งสลิปไม่สำเร็จ', text: (res && res.message) ? res.message : 'เกิดข้อผิดพลาด' });
+          }
+        })
+        .catch(function(err) {
+          setLoading(false);
+          showAlertBox({ icon: 'error', title: 'ผิดพลาด', text: err && err.message ? err.message : String(err) });
+        });
+    }
+
+    /* ==================== ออร์เดอร์ของฉัน (ลูกค้า) ==================== */
+
+    var myOrdersCache = [];
+
+    function openMyOrdersModal() {
+      if (!lineProfile || !lineProfile.userId) {
+        return showAlertBox({ icon: 'warning', title: 'ไม่พบบัญชี LINE', text: 'กรุณาเปิดผ่านแอป LINE ครับ' });
+      }
+      document.getElementById('myOrdersModal').classList.remove('hidden');
+      loadMyOrdersList();
+    }
+
+    function closeMyOrdersModal() {
+      document.getElementById('myOrdersModal').classList.add('hidden');
+    }
+
+    function loadMyOrdersList() {
+      var listEl = document.getElementById('myOrdersList');
+      listEl.innerHTML = '<div class="text-center text-sm text-gray-500 py-8">กำลังโหลดประวัติออร์เดอร์...</div>';
+      callApi('getMyOrders', { lineUserId: lineProfile.userId })
+        .then(function(res) {
+          myOrdersCache = (res && res.orders) ? res.orders : [];
+          if (myOrdersCache.length === 0) {
+            listEl.innerHTML = '<div class="text-center text-sm text-gray-400 py-10 bg-white rounded-2xl">ยังไม่มีประวัติการสั่งซื้อ</div>';
+            return;
+          }
+
+          listEl.innerHTML = '';
+          for (var i = 0; i < myOrdersCache.length; i++) {
+            var o = myOrdersCache[i];
+            var payBadge = getPaymentBadgeHtml(o.paymentStatus);
+            var canPay = (o.status !== 'ยกเลิก' && o.status !== 'จัดส่งแล้ว' && o.paymentStatus !== 'ชำระเงินแล้ว');
+
+            var actionHtml = '';
+            if (canPay) {
+              var payBtnLabel = o.slipUrl ? '🔄 แนบสลิปใหม่' : '💳 ชำระเงิน / แนบสลิป';
+              actionHtml += '<button type="button" onclick="openPayFromHistory(' + i + ')" class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg font-semibold transition">' + payBtnLabel + '</button>';
+            }
+            if (o.slipUrl) {
+              actionHtml += '<button type="button" onclick="viewSlipImage(\'' + escapeHtml(o.slipUrl) + '\', \'' + escapeHtml(o.orderId) + '\')" class="text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 px-2.5 py-1.5 rounded-lg font-medium transition">🖼️ ดูสลิป</button>';
+            }
+
+            listEl.innerHTML +=
+              '<div class="bg-white rounded-2xl p-3.5 shadow-sm border border-amber-100 space-y-2 ' + (o.status === 'ยกเลิก' ? 'opacity-60' : '') + '">' +
+                '<div class="flex items-start justify-between gap-2">' +
+                  '<div>' +
+                    '<div class="text-xs font-bold text-amber-800">' + escapeHtml(o.orderId) + '</div>' +
+                    '<div class="text-[11px] text-gray-500">ส่ง: ' + formatThaiDate(o.deliveryDate, true) + '</div>' +
+                  '</div>' +
+                  '<div class="text-right space-y-1">' +
+                    '<div class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-gray-100 text-gray-700 inline-block">' + escapeHtml(o.status) + '</div>' +
+                    '<div>' + payBadge + '</div>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="text-xs text-gray-700 bg-amber-50/60 p-2 rounded-lg">' + escapeHtml(o.itemsDetail || '-') + '</div>' +
+                '<div class="flex items-center justify-between gap-2 pt-1">' +
+                  '<div class="text-xs font-semibold">รวม ' + o.totalQty + ' ซอง • <span class="text-emerald-700 text-sm">' + Number(o.totalPrice || 0).toLocaleString() + ' ฿</span></div>' +
+                  '<div class="flex items-center gap-1.5">' + actionHtml + '</div>' +
+                '</div>' +
+              '</div>';
+          }
+        })
+        .catch(function(err) {
+          listEl.innerHTML = '<div class="text-center text-xs text-red-600 py-6">โหลดไม่สำเร็จ: ' + escapeHtml(err && err.message ? err.message : err) + '</div>';
+        });
+    }
+
+    function openPayFromHistory(idx) {
+      var o = myOrdersCache[idx];
+      if (!o) return;
+      openPaymentModal(o);
+    }
+
+    function getPaymentBadgeHtml(payStatus) {
+      if (payStatus === 'ชำระเงินแล้ว') {
+        return '<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">✅ ชำระเงินแล้ว</span>';
+      }
+      if (payStatus === 'รอตรวจสอบสลิป') {
+        return '<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">🔎 รอตรวจสอบสลิป</span>';
+      }
+      if (payStatus === 'จ่ายตอนรับสินค้า') {
+        return '<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">💵 จ่ายตอนรับสินค้า</span>';
+      }
+      return '<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">⏳ รอชำระเงิน</span>';
+    }
+
+    function viewSlipImage(url, orderId) {
+      if (!url) return;
+      showAlertBox({
+        title: 'สลิปโอนเงิน ' + (orderId || ''),
+        imageUrl: url,
+        imageAlt: 'สลิปโอนเงิน',
+        confirmButtonText: 'ปิด',
+        confirmButtonColor: '#d97706'
+      });
+    }
+
     /* ==================== ฟังก์ชันฝั่งแอดมิน ==================== */
 
     function handleAdminButton() {
@@ -927,6 +1391,7 @@
         closeEditOrderModal();
         document.getElementById('adminView').classList.add('hidden');
         document.getElementById('customerView').classList.remove('hidden');
+        document.getElementById('btnMyOrders').classList.remove('hidden');
         document.getElementById('btnToggleAdmin').textContent = '🔒 แอดมิน';
         loadInitialDataOnly();
         return;
@@ -961,6 +1426,7 @@
             isAdminMode = true;
             document.getElementById('customerView').classList.add('hidden');
             document.getElementById('bottomBar').classList.add('hidden');
+            document.getElementById('btnMyOrders').classList.add('hidden');
             document.getElementById('adminView').classList.remove('hidden');
             document.getElementById('btnToggleAdmin').textContent = '🏠 หน้าร้าน';
             loadAdminDashboard('');
@@ -1148,6 +1614,10 @@
           document.getElementById('setPrice').value = st.price_per_pack || 25;
           document.getElementById('setRoundNote').value = st.round_note || '';
           document.getElementById('setLineOaId').value = st.line_oa_id || FALLBACK_LINE_OA_ID;
+          document.getElementById('setPromptPayId').value = st.promptpay_id || '';
+          document.getElementById('setPromptPayName').value = st.promptpay_name || 'ข้าวเกรียบคุณเต้';
+          document.getElementById('setBankInfo').value = st.bank_info || '';
+          document.getElementById('setAllowCod').checked = (st.allow_cod !== false);
           document.getElementById('setAutoCloseTime').checked = Boolean(st.auto_close_by_time);
           document.getElementById('setCloseDate').value = st.close_date || st.delivery_date || '';
           document.getElementById('setCloseTime').value = st.close_time || '18:00';
@@ -1241,13 +1711,23 @@
             }
 
             var safeOrderId = escapeHtml(o.orderId);
+            var payBadgeHtml = getPaymentBadgeHtml(o.paymentStatus);
+            var slipButtonsHtml = '';
+            if (o.slipUrl) {
+              slipButtonsHtml += '<button type="button" onclick="viewSlipImage(\'' + escapeHtml(o.slipUrl) + '\', \'' + safeOrderId + '\')" class="text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-2.5 py-1 rounded-lg font-medium transition">🖼️ ดูสลิป</button>';
+            }
+            if (o.status !== 'ยกเลิก' && o.paymentStatus !== 'ชำระเงินแล้ว') {
+              slipButtonsHtml += '<button type="button" onclick="confirmOrderPayment(\'' + safeOrderId + '\')" class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded-lg font-medium transition">✅ รับเงินแล้ว</button>';
+            }
+
             listEl.innerHTML +=
               '<div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 ' + (o.status === 'ยกเลิก' ? 'opacity-60' : '') + '">' +
                 '<div class="flex items-start justify-between gap-2">' +
                   '<div class="min-w-0">' +
                     '<div class="text-xs text-gray-400">' + safeOrderId + ' • ส่ง ' + formatThaiDate(o.deliveryDate, true) + '</div>' +
                     '<div class="font-bold text-emerald-700 text-base truncate">💬 ' + escapeHtml(o.customerName || o.lineInfo) + '</div>' +
-                    (o.phone ? '<div class="text-xs text-gray-500">📞 ' + escapeHtml(o.phone) + '</div>' : '') +
+                    '<div class="mt-0.5">' + payBadgeHtml + '</div>' +
+                    (o.phone ? '<div class="text-xs text-gray-500 mt-0.5">📞 ' + escapeHtml(o.phone) + '</div>' : '') +
                     (o.note ? '<div class="text-xs text-gray-500">📝 ' + escapeHtml(o.note) + '</div>' : '') +
                   '</div>' +
                   '<select onchange="changeOrderStatus(\'' + safeOrderId + '\', this.value)" class="text-xs font-semibold px-2 py-1 rounded-lg border-0 outline-none flex-shrink-0 ' + (statusColors[o.status] || 'bg-gray-100') + '">' +
@@ -1255,12 +1735,13 @@
                   '</select>' +
                 '</div>' +
                 '<div class="mt-2.5 flex flex-wrap">' + itemsText + '</div>' +
-                '<div class="mt-2.5 pt-2.5 border-t border-gray-100 flex items-center justify-between gap-2">' +
+                '<div class="mt-2.5 pt-2.5 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2">' +
                   '<div class="text-xs font-semibold">' +
                     '<span class="text-gray-500">รวม ' + o.totalQty + ' ซอง • </span>' +
                     '<span class="text-emerald-700 text-sm">' + Number(o.totalPrice || 0).toLocaleString() + ' ฿</span>' +
                   '</div>' +
-                  '<div class="flex items-center gap-1.5">' +
+                  '<div class="flex flex-wrap items-center gap-1.5">' +
+                    slipButtonsHtml +
                     '<button type="button" onclick="openEditOrderModal(' + oIdx + ')" class="text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 px-2.5 py-1 rounded-lg font-medium transition">✏️ แก้ไข</button>' +
                     '<button type="button" onclick="confirmDeleteOrder(' + oIdx + ')" class="text-xs bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 px-2.5 py-1 rounded-lg font-medium transition">🗑️ ลบ</button>' +
                   '</div>' +
@@ -1272,6 +1753,35 @@
           setLoading(false);
           showAlertBox({ icon: 'error', title: 'ผิดพลาด', text: err && err.message ? err.message : String(err) });
         });
+    }
+
+    function confirmOrderPayment(orderId) {
+      showConfirmBox({
+        icon: 'question',
+        title: 'ยืนยันได้รับเงินแล้ว?',
+        text: 'เปลี่ยนสถานะออร์เดอร์ ' + orderId + ' เป็น "ชำระเงินแล้ว"',
+        showCancelButton: true,
+        confirmButtonText: '✅ ยืนยันรับเงิน',
+        cancelButtonText: 'ยกเลิก',
+        confirmButtonColor: '#059669'
+      }, function(confirmed) {
+        if (!confirmed) return;
+        setLoading(true, 'กำลังยืนยันการรับเงิน...');
+        callApi('confirmPayment', { pin: adminPin, orderId: orderId })
+          .then(function(res) {
+            setLoading(false);
+            if (res && res.success) {
+              showAlertBox({ icon: 'success', title: 'ยืนยันสำเร็จ', text: res.message, timer: 1300, showConfirmButton: false });
+              loadAdminDashboard(document.getElementById('adminDateFilter').value);
+            } else {
+              showAlertBox({ icon: 'error', title: 'ผิดพลาด', text: (res && res.message) ? res.message : 'ไม่สำเร็จ' });
+            }
+          })
+          .catch(function(err) {
+            setLoading(false);
+            showAlertBox({ icon: 'error', title: 'ผิดพลาด', text: err && err.message ? err.message : String(err) });
+          });
+      });
     }
 
     function openEditOrderModal(oIdx) {
@@ -1483,6 +1993,10 @@
         price_per_pack: document.getElementById('setPrice').value,
         round_note: document.getElementById('setRoundNote').value,
         line_oa_id: document.getElementById('setLineOaId').value,
+        promptpay_id: document.getElementById('setPromptPayId').value,
+        promptpay_name: document.getElementById('setPromptPayName').value,
+        bank_info: document.getElementById('setBankInfo').value,
+        allow_cod: document.getElementById('setAllowCod').checked,
         auto_close_by_time: document.getElementById('setAutoCloseTime').checked,
         close_date: document.getElementById('setCloseDate').value,
         close_time: document.getElementById('setCloseTime').value,
