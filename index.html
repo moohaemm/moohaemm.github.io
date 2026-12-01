@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-  <title>ข้าวเกรียบคุณเต้</title>
+  <title>พรีออร์เดอร์ ข้าวเกรียบคุณเต้</title>
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -73,7 +73,7 @@
       </div>
     </div>
 
-    <!-- หน้าบังคับเพิ่มเพื่อน LINE OA (แสดงเฉพาะเมื่อยังไม่เป็นเพื่อนกับร้าน) -->
+    <!-- หน้าบังคับเพิ่มเพื่อน LINE OA (ทำงานอัตโนมัติเมื่อผูกบอทแล้วและลูกค้ายังไม่เป็นเพื่อน) -->
     <div id="needFriendCard" class="hidden bg-white rounded-2xl p-6 shadow-sm border-2 border-emerald-200 text-center space-y-4">
       <div class="inline-flex items-center justify-center w-14 h-14 rounded-full bg-emerald-100 text-3xl">💬</div>
       <div class="space-y-1">
@@ -90,16 +90,19 @@
       </div>
     </div>
 
-    <!-- หน้าสั่งซื้อ (ปลดล็อกอัตโนมัติเมื่อเป็นเพื่อน LINE OA แล้ว) -->
+    <!-- หน้าสั่งซื้อ (เข้าใช้งานด้วยบัญชี LINE อัตโนมัติ) -->
     <div id="orderFormSection" class="hidden space-y-4">
 
-      <!-- การ์ดบัญชี LINE ลูกค้า (ดึงอัตโนมัติ ไม่ต้องพิมพ์) -->
+      <!-- การ์ดบัญชี LINE ลูกค้า -->
       <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-emerald-200 flex items-center gap-3">
         <img id="lineAvatar" src="" alt="LINE" class="w-12 h-12 rounded-full object-cover border-2 border-emerald-400 bg-emerald-50">
         <div class="min-w-0 flex-1">
           <div class="text-[11px] text-emerald-600 font-semibold">✅ สั่งซื้อด้วยบัญชี LINE</div>
           <div id="lineDisplayNameText" class="text-base font-bold text-gray-800 truncate">-</div>
         </div>
+        <button id="btnOptionalAddFriend" type="button" onclick="openAddFriendPage()" class="hidden text-xs bg-[#06C755] hover:bg-[#05b34c] text-white font-semibold px-3 py-1.5 rounded-xl shadow-sm whitespace-nowrap transition">
+          + เพิ่มเพื่อน
+        </button>
       </div>
 
       <!-- เลือกรสชาติและจำนวน -->
@@ -306,7 +309,8 @@
 
     var appData = { flavors: [], settings: {}, lineOaId: FALLBACK_LINE_OA_ID };
     var lineProfile = null;
-    var isFriendWithOA = false;
+    var isFriendWithOA = true;
+    var friendshipSkipped = false;
     var adminAllFlavors = [];
     var cart = {};
     var isAdminMode = false;
@@ -344,9 +348,7 @@
       return d + ' ' + months[m - 1] + ' ' + (y + 543);
     }
 
-    /**
-     * เรียก API ไปยัง Google Apps Script พร้อมตรวจรูปแบบ JSON ชัดเจน
-     */
+    /* เรียก API ไปยัง Google Apps Script พร้อมตรวจรูปแบบ JSON */
     function callApi(action, payload) {
       return fetch(GAS_API_URL, {
         method: 'POST',
@@ -364,9 +366,7 @@
       });
     }
 
-    /**
-     * เปิดหน้าเพิ่มเพื่อน LINE OA (รองรับทั้งในแอป LINE และเบราว์เซอร์)
-     */
+    /* เปิดหน้าเพิ่มเพื่อน LINE OA */
     function openAddFriendPage() {
       var oaId = appData.lineOaId || FALLBACK_LINE_OA_ID;
       var url = 'https://line.me/R/ti/p/' + encodeURIComponent(oaId);
@@ -377,13 +377,11 @@
       }
     }
 
-    /**
-     * เริ่มต้นเชื่อมต่อ LINE LIFF แบบแยกตรวจทีละขั้น เพื่อให้รู้สาเหตุทันทีหากเกิด Error
-     */
     window.onload = function() {
       initLiffAndLoad();
     };
 
+    /* เชื่อมต่อ LIFF และข้าม Error จุดที่ 3 อัตโนมัติหาก Channel ยังไม่ได้ผูก Bot */
     function initLiffAndLoad() {
       var currentStep = '1. เริ่มต้น LIFF (liff.init)';
       setLoading(true, 'กำลังเชื่อมต่อบัญชี LINE...');
@@ -402,13 +400,21 @@
 
             currentStep = '3. ตรวจสอบสถานะเพื่อน LINE OA (getFriendship)';
             setLoading(true, 'กำลังตรวจสอบสถานะเพื่อน LINE OA...');
-            return liff.getFriendship().then(function(friendship) {
-              isFriendWithOA = Boolean(friendship && friendship.friendFlag);
-
-              currentStep = '4. โหลดข้อมูลร้านจาก Google Sheets (GAS API)';
-              setLoading(true, 'กำลังโหลดรายการข้าวเกรียบ...');
-              return callApi('getInitialData', {});
-            });
+            return liff.getFriendship()
+              .then(function(friendship) {
+                isFriendWithOA = Boolean(friendship && friendship.friendFlag);
+                friendshipSkipped = false;
+              })
+              .catch(function() {
+                // ข้าม Error จุดที่ 3 เพื่อให้ลูกค้าสั่งซื้อด้วยบัญชี LINE ได้ทันที
+                isFriendWithOA = true;
+                friendshipSkipped = true;
+              })
+              .then(function() {
+                currentStep = '4. โหลดข้อมูลร้านจาก Google Sheets (GAS API)';
+                setLoading(true, 'กำลังโหลดรายการข้าวเกรียบ...');
+                return callApi('getInitialData', {});
+              });
           });
         })
         .then(function(res) {
@@ -437,8 +443,7 @@
               '<div class="text-left text-xs bg-red-50 border border-red-200 rounded-xl p-3 space-y-1.5">' +
                 '<div class="font-bold text-red-800">จุดที่ติดปัญหา: ' + escapeHtml(currentStep) + '</div>' +
                 '<div class="text-red-700 break-words">รายละเอียด: ' + escapeHtml(detail) + '</div>' +
-              '</div>' +
-              '<p class="text-[11px] text-gray-500 mt-3">ตรวจสอบ: 1) Channel เป็น Published แล้ว 2) ผูก Linked LINE Official Account แล้ว 3) Bot link = On (Aggressive) 4) Deploy Code.gs สิทธิ์ Anyone</p>',
+              '</div>',
             confirmButtonText: 'ลองใหม่',
             confirmButtonColor: '#d97706'
           }).then(function(r) {
@@ -452,6 +457,7 @@
       liff.getFriendship()
         .then(function(friendship) {
           isFriendWithOA = Boolean(friendship && friendship.friendFlag);
+          friendshipSkipped = false;
           if (isFriendWithOA && lineProfile) {
             callApi('syncLineFriend', {
               userId: lineProfile.userId,
@@ -466,9 +472,11 @@
             Swal.fire('ยังไม่พบสถานะเพื่อน', 'กรุณากดปุ่มสีเขียว "เพิ่มเพื่อน LINE OA" ก่อนแล้วค่อยกดตรวจสอบอีกครั้งครับ', 'warning');
           }
         })
-        .catch(function(err) {
+        .catch(function() {
+          isFriendWithOA = true;
+          friendshipSkipped = true;
+          renderCustomerView();
           setLoading(false);
-          Swal.fire('ผิดพลาด', err && err.message ? err.message : String(err), 'error');
         });
     }
 
@@ -548,6 +556,9 @@
           needFriendCard.classList.add('hidden');
           formSection.classList.remove('hidden');
           if (!isAdminMode) bottomBar.classList.remove('hidden');
+
+          var optAddBtn = document.getElementById('btnOptionalAddFriend');
+          if (optAddBtn) optAddBtn.classList.toggle('hidden', !friendshipSkipped);
 
           if (lineProfile) {
             document.getElementById('lineDisplayNameText').textContent = lineProfile.displayName || 'ลูกค้า LINE';
@@ -629,8 +640,8 @@
     }
 
     function submitCustomerOrder() {
-      if (!isFriendWithOA || !lineProfile || !lineProfile.userId) {
-        return Swal.fire('กรุณาเพิ่มเพื่อน LINE ก่อน', 'โปรดกดเพิ่มเพื่อน LINE OA ข้าวเกรียบคุณเต้ก่อนสั่งซื้อครับ', 'warning');
+      if (!lineProfile || !lineProfile.userId) {
+        return Swal.fire('ไม่พบบัญชี LINE', 'กรุณาเปิดหน้าสั่งซื้อผ่านแอป LINE ใหม่อีกครั้งครับ', 'warning');
       }
 
       var note = document.getElementById('custNote').value.trim();
