@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-  <title>ข้าวเกรียบคุณเต้</title>
+  <title>พรีออร์เดอร์ ข้าวเกรียบคุณเต้</title>
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -299,7 +299,6 @@
   <!-- ==================== Modal แก้ไขออร์เดอร์ (แอดมิน) ==================== -->
   <div id="editOrderModal" class="hidden fixed inset-0 bg-black/50 z-40 flex items-center justify-center p-3">
     <div class="bg-white w-full max-w-lg rounded-2xl shadow-xl max-h-[90vh] flex flex-col overflow-hidden">
-      <!-- หัว Modal -->
       <div class="px-4 py-3 bg-amber-600 text-white flex items-center justify-between">
         <div>
           <h3 class="font-bold text-base">✏️ แก้ไขรายการสั่งซื้อ</h3>
@@ -308,7 +307,6 @@
         <button type="button" onclick="closeEditOrderModal()" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center text-sm font-bold">✕</button>
       </div>
 
-      <!-- เนื้อหา Modal -->
       <div class="p-4 overflow-y-auto space-y-3 flex-1">
         <div class="grid grid-cols-2 gap-2.5">
           <div>
@@ -351,7 +349,6 @@
         </div>
       </div>
 
-      <!-- ท้าย Modal -->
       <div class="px-4 py-3 bg-gray-50 border-t border-gray-200 flex items-center justify-between gap-3">
         <div>
           <div class="text-xs text-gray-500">รวม <span id="editSumQty" class="font-bold text-gray-800">0</span> ซอง</div>
@@ -391,6 +388,29 @@
       var el = document.getElementById('loadingOverlay');
       if (text) document.getElementById('loadingText').textContent = text;
       if (el) el.style.display = show ? 'flex' : 'none';
+    }
+
+    function showAlertBox(opts, onAfterClose) {
+      if (typeof Swal !== 'undefined' && Swal && typeof Swal.fire === 'function') {
+        Swal.fire(opts).then(function(res) {
+          if (typeof onAfterClose === 'function') onAfterClose(res);
+        });
+      } else {
+        var plainMsg = (opts.title ? opts.title + '\n' : '') + String(opts.text || '').replace(/<[^>]+>/g, ' ');
+        window.alert(plainMsg.trim());
+        if (typeof onAfterClose === 'function') onAfterClose({ isConfirmed: true });
+      }
+    }
+
+    function showConfirmBox(opts, onResult) {
+      if (typeof Swal !== 'undefined' && Swal && typeof Swal.fire === 'function') {
+        Swal.fire(opts).then(function(res) {
+          onResult(Boolean(res && res.isConfirmed), res);
+        });
+      } else {
+        var plainText = (opts.title ? opts.title + '\n' : '') + String(opts.html || opts.text || '').replace(/<[^>]+>/g, ' ');
+        onResult(window.confirm(plainText.trim()), {});
+      }
     }
 
     function escapeHtml(str) {
@@ -502,7 +522,7 @@
         .catch(function(err) {
           setLoading(false);
           var detail = (err && err.message) ? err.message : String(err);
-          Swal.fire({
+          showAlertBox({
             icon: 'error',
             title: 'เชื่อมต่อไม่สำเร็จ',
             html:
@@ -512,8 +532,8 @@
               '</div>',
             confirmButtonText: 'ลองใหม่',
             confirmButtonColor: '#d97706'
-          }).then(function(r) {
-            if (r.isConfirmed) window.location.reload();
+          }, function(r) {
+            if (r && r.isConfirmed) window.location.reload();
           });
         });
     }
@@ -532,10 +552,10 @@
             }).catch(function() {});
             renderCustomerView();
             setLoading(false);
-            Swal.fire({ icon: 'success', title: 'เพิ่มเพื่อนเรียบร้อย!', text: 'สามารถเลือกรสชาติสั่งซื้อได้เลยครับ', timer: 1400, showConfirmButton: false });
+            showAlertBox({ icon: 'success', title: 'เพิ่มเพื่อนเรียบร้อย!', text: 'สามารถเลือกรสชาติสั่งซื้อได้เลยครับ', timer: 1400, showConfirmButton: false });
           } else {
             setLoading(false);
-            Swal.fire('ยังไม่พบสถานะเพื่อน', 'กรุณากดปุ่มสีเขียว "เพิ่มเพื่อน LINE OA" ก่อนแล้วค่อยกดตรวจสอบอีกครั้งครับ', 'warning');
+            showAlertBox({ icon: 'warning', title: 'ยังไม่พบสถานะเพื่อน', text: 'กรุณากดปุ่มสีเขียว "เพิ่มเพื่อน LINE OA" ก่อนแล้วค่อยกดตรวจสอบอีกครั้งครับ' });
           }
         })
         .catch(function() {
@@ -557,7 +577,7 @@
         })
         .catch(function(err) {
           setLoading(false);
-          Swal.fire('ผิดพลาด', 'ไม่สามารถโหลดข้อมูลร้านได้: ' + (err && err.message ? err.message : err), 'error');
+          showAlertBox({ icon: 'error', title: 'ผิดพลาด', text: 'ไม่สามารถโหลดข้อมูลร้านได้: ' + (err && err.message ? err.message : err) });
         });
     }
 
@@ -707,7 +727,7 @@
 
     function submitCustomerOrder() {
       if (!lineProfile || !lineProfile.userId) {
-        return Swal.fire('ไม่พบบัญชี LINE', 'กรุณาเปิดหน้าสั่งซื้อผ่านแอป LINE ใหม่อีกครั้งครับ', 'warning');
+        return showAlertBox({ icon: 'warning', title: 'ไม่พบบัญชี LINE', text: 'กรุณาเปิดหน้าสั่งซื้อผ่านแอป LINE ใหม่อีกครั้งครับ' });
       }
 
       var note = document.getElementById('custNote').value.trim();
@@ -731,16 +751,16 @@
       }
 
       if (totalQty <= 0) {
-        return Swal.fire('ยังไม่ได้เลือกสินค้า', 'กรุณาเลือกจำนวนข้าวเกรียบอย่างน้อย 1 ซองครับ', 'warning');
+        return showAlertBox({ icon: 'warning', title: 'ยังไม่ได้เลือกสินค้า', text: 'กรุณาเลือกจำนวนข้าวเกรียบอย่างน้อย 1 ซองครับ' });
       }
 
       var s = appData.settings || {};
       if (s.auto_close_by_qty && s.remaining_packs !== null && totalQty > s.remaining_packs) {
-        return Swal.fire('จำนวนเกินโควต้าคงเหลือ', 'รอบนี้เหลือโควต้าอีกเพียง ' + s.remaining_packs + ' ซองครับ', 'warning');
+        return showAlertBox({ icon: 'warning', title: 'จำนวนเกินโควต้าคงเหลือ', text: 'รอบนี้เหลือโควต้าอีกเพียง ' + s.remaining_packs + ' ซองครับ' });
       }
 
       var totalPrice = totalQty * (s.price_per_pack || 25);
-      Swal.fire({
+      showConfirmBox({
         title: 'ยืนยันคำสั่งซื้อ?',
         html:
           '<div class="text-left bg-amber-50 p-3 rounded-xl border border-amber-200 space-y-1">' +
@@ -758,8 +778,8 @@
         confirmButtonText: 'ยืนยันสั่งซื้อ',
         cancelButtonText: 'แก้ไข',
         confirmButtonColor: '#d97706'
-      }).then(function(result) {
-        if (!result.isConfirmed) return;
+      }, function(confirmed) {
+        if (!confirmed) return;
         setLoading(true, 'กำลังบันทึกออร์เดอร์...');
         callApi('submitOrder', {
           lineUserId: lineProfile.userId,
@@ -774,30 +794,39 @@
             if (res && res.success) {
               cart = {};
               document.getElementById('custNote').value = '';
-              var o = res.order;
-              Swal.fire({
+              var o = res.order || {};
+              var successText =
+                'เลขที่ออร์เดอร์: ' + (o.orderId || '-') +
+                '\nบัญชี LINE: ' + (o.lineDisplayName || lineProfile.displayName) +
+                '\nรอบส่ง: ' + formatThaiDate(o.deliveryDate, true) +
+                '\nยอดรวม: ' + Number(o.totalPrice || totalPrice).toLocaleString() + ' บาท';
+
+              showAlertBox({
                 icon: 'success',
                 title: 'สั่งพรีออร์เดอร์สำเร็จ!',
-                html:
-                  '<p class="text-sm text-gray-600">' +
-                    'เลขที่ออร์เดอร์: <b>' + escapeHtml(o.orderId) + '</b><br>' +
-                    'บัญชี LINE: <b class="text-emerald-700">' + escapeHtml(o.lineDisplayName) + '</b><br>' +
-                    'รอบส่ง: ' + formatThaiDate(o.deliveryDate, true) + '<br>' +
-                    'ยอดรวม: <b class="text-emerald-700">' + Number(o.totalPrice || 0).toLocaleString() + ' บาท</b>' +
-                  '</p>',
+                text: successText,
                 confirmButtonText: 'เรียบร้อย',
                 confirmButtonColor: '#059669'
-              }).then(function() {
+              }, function() {
                 loadInitialDataOnly();
               });
             } else {
-              Swal.fire('ไม่สามารถสั่งซื้อได้', (res && res.message) ? res.message : 'เกิดข้อผิดพลาด', 'error')
-                .then(function() { loadInitialDataOnly(); });
+              showAlertBox({
+                icon: 'error',
+                title: 'ไม่สามารถสั่งซื้อได้',
+                text: (res && res.message) ? res.message : 'เกิดข้อผิดพลาด'
+              }, function() {
+                loadInitialDataOnly();
+              });
             }
           })
           .catch(function(err) {
             setLoading(false);
-            Swal.fire('ผิดพลาด', err && err.message ? err.message : String(err), 'error');
+            showAlertBox({
+              icon: 'error',
+              title: 'ผิดพลาด',
+              text: err && err.message ? err.message : String(err)
+            });
           });
       });
     }
@@ -815,38 +844,47 @@
         return;
       }
 
-      Swal.fire({
-        title: 'เข้าสู่ระบบแอดมิน',
-        input: 'password',
-        inputPlaceholder: 'กรอกรหัส PIN',
-        inputAttributes: { inputmode: 'numeric', autocomplete: 'off' },
-        showCancelButton: true,
-        confirmButtonText: 'เข้าสู่ระบบ',
-        cancelButtonText: 'ยกเลิก',
-        confirmButtonColor: '#d97706'
-      }).then(function(res) {
-        if (!res.isConfirmed || !res.value) return;
-        setLoading(true, 'กำลังตรวจสอบรหัสแอดมิน...');
-        callApi('verifyAdminPin', { pin: res.value })
-          .then(function(out) {
-            if (out && out.valid) {
-              adminPin = res.value;
-              isAdminMode = true;
-              document.getElementById('customerView').classList.add('hidden');
-              document.getElementById('bottomBar').classList.add('hidden');
-              document.getElementById('adminView').classList.remove('hidden');
-              document.getElementById('btnToggleAdmin').textContent = '🏠 หน้าร้าน';
-              loadAdminDashboard('');
-            } else {
-              setLoading(false);
-              Swal.fire('รหัสไม่ถูกต้อง', 'กรุณาลองใหม่อีกครั้ง', 'error');
-            }
-          })
-          .catch(function(err) {
+      if (typeof Swal !== 'undefined' && Swal && typeof Swal.fire === 'function') {
+        Swal.fire({
+          title: 'เข้าสู่ระบบแอดมิน',
+          input: 'password',
+          inputPlaceholder: 'กรอกรหัส PIN',
+          inputAttributes: { inputmode: 'numeric', autocomplete: 'off' },
+          showCancelButton: true,
+          confirmButtonText: 'เข้าสู่ระบบ',
+          cancelButtonText: 'ยกเลิก',
+          confirmButtonColor: '#d97706'
+        }).then(function(res) {
+          if (!res.isConfirmed || !res.value) return;
+          runAdminPinVerify(res.value);
+        });
+      } else {
+        var pinVal = window.prompt('กรอกรหัส PIN แอดมิน:');
+        if (pinVal) runAdminPinVerify(pinVal);
+      }
+    }
+
+    function runAdminPinVerify(pinVal) {
+      setLoading(true, 'กำลังตรวจสอบรหัสแอดมิน...');
+      callApi('verifyAdminPin', { pin: pinVal })
+        .then(function(out) {
+          if (out && out.valid) {
+            adminPin = pinVal;
+            isAdminMode = true;
+            document.getElementById('customerView').classList.add('hidden');
+            document.getElementById('bottomBar').classList.add('hidden');
+            document.getElementById('adminView').classList.remove('hidden');
+            document.getElementById('btnToggleAdmin').textContent = '🏠 หน้าร้าน';
+            loadAdminDashboard('');
+          } else {
             setLoading(false);
-            Swal.fire('ผิดพลาด', err && err.message ? err.message : String(err), 'error');
-          });
-      });
+            showAlertBox({ icon: 'error', title: 'รหัสไม่ถูกต้อง', text: 'กรุณาลองใหม่อีกครั้ง' });
+          }
+        })
+        .catch(function(err) {
+          setLoading(false);
+          showAlertBox({ icon: 'error', title: 'ผิดพลาด', text: err && err.message ? err.message : String(err) });
+        });
     }
 
     function switchAdminTab(tab) {
@@ -913,11 +951,11 @@
       callApi('saveFlavorStatuses', { pin: adminPin, flavorStatusMap: statusMap })
         .then(function(res) {
           setLoading(false);
-          Swal.fire(res.success ? 'บันทึกสำเร็จ' : 'ผิดพลาด', res.message, res.success ? 'success' : 'error');
+          showAlertBox({ icon: res.success ? 'success' : 'error', title: res.success ? 'บันทึกสำเร็จ' : 'ผิดพลาด', text: res.message });
         })
         .catch(function(err) {
           setLoading(false);
-          Swal.fire('ผิดพลาด', err && err.message ? err.message : String(err), 'error');
+          showAlertBox({ icon: 'error', title: 'ผิดพลาด', text: err && err.message ? err.message : String(err) });
         });
     }
 
@@ -941,7 +979,7 @@
       callApi('getAdminDashboard', { pin: adminPin, filterDate: filterDate || '' })
         .then(function(res) {
           setLoading(false);
-          if (!res || !res.success) return Swal.fire('ผิดพลาด', (res && res.message) ? res.message : 'โหลดไม่สำเร็จ', 'error');
+          if (!res || !res.success) return showAlertBox({ icon: 'error', title: 'ผิดพลาด', text: (res && res.message) ? res.message : 'โหลดไม่สำเร็จ' });
 
           var st = res.settings || {};
           currentRoundPacksCache = st.current_round_packs || 0;
@@ -1112,11 +1150,9 @@
         })
         .catch(function(err) {
           setLoading(false);
-          Swal.fire('ผิดพลาด', err && err.message ? err.message : String(err), 'error');
+          showAlertBox({ icon: 'error', title: 'ผิดพลาด', text: err && err.message ? err.message : String(err) });
         });
     }
-
-    /* ==================== แก้ไขและลบออร์เดอร์ (แอดมิน) ==================== */
 
     function openEditOrderModal(oIdx) {
       var o = adminOrdersCache[oIdx];
@@ -1235,8 +1271,8 @@
       var note = document.getElementById('editNote').value.trim();
       var status = document.getElementById('editStatus').value;
 
-      if (!deliveryDate) return Swal.fire('กรุณาเลือกวันส่ง', 'โปรดระบุรอบวันจัดส่งครับ', 'warning');
-      if (!customerName) return Swal.fire('กรุณากรอกชื่อลูกค้า', 'โปรดระบุชื่อลูกค้าครับ', 'warning');
+      if (!deliveryDate) return showAlertBox({ icon: 'warning', title: 'กรุณาเลือกวันส่ง', text: 'โปรดระบุรอบวันจัดส่งครับ' });
+      if (!customerName) return showAlertBox({ icon: 'warning', title: 'กรุณากรอกชื่อลูกค้า', text: 'โปรดระบุชื่อลูกค้าครับ' });
 
       var itemsToSave = {};
       var totalQty = 0;
@@ -1250,7 +1286,7 @@
       }
 
       if (totalQty <= 0) {
-        return Swal.fire('ยังไม่ได้เลือกสินค้า', 'กรุณาระบุจำนวนสินค้าอย่างน้อย 1 ซอง หรือใช้ปุ่มลบรายการแทนครับ', 'warning');
+        return showAlertBox({ icon: 'warning', title: 'ยังไม่ได้เลือกสินค้า', text: 'กรุณาระบุจำนวนสินค้าอย่างน้อย 1 ซอง หรือใช้ปุ่มลบรายการแทนครับ' });
       }
 
       setLoading(true, 'กำลังบันทึกการแก้ไขออร์เดอร์...');
@@ -1270,15 +1306,15 @@
           setLoading(false);
           if (res && res.success) {
             closeEditOrderModal();
-            Swal.fire({ icon: 'success', title: 'บันทึกการแก้ไขสำเร็จ', text: res.message, timer: 1400, showConfirmButton: false });
+            showAlertBox({ icon: 'success', title: 'บันทึกการแก้ไขสำเร็จ', text: res.message, timer: 1400, showConfirmButton: false });
             loadAdminDashboard(document.getElementById('adminDateFilter').value);
           } else {
-            Swal.fire('ผิดพลาด', (res && res.message) ? res.message : 'แก้ไขไม่สำเร็จ', 'error');
+            showAlertBox({ icon: 'error', title: 'ผิดพลาด', text: (res && res.message) ? res.message : 'แก้ไขไม่สำเร็จ' });
           }
         })
         .catch(function(err) {
           setLoading(false);
-          Swal.fire('ผิดพลาด', err && err.message ? err.message : String(err), 'error');
+          showAlertBox({ icon: 'error', title: 'ผิดพลาด', text: err && err.message ? err.message : String(err) });
         });
     }
 
@@ -1286,7 +1322,7 @@
       var o = adminOrdersCache[oIdx];
       if (!o) return;
 
-      Swal.fire({
+      showConfirmBox({
         icon: 'warning',
         title: 'ยืนยันลบรายการนี้?',
         html:
@@ -1300,22 +1336,22 @@
         confirmButtonText: '🗑️ ยืนยันลบถาวร',
         cancelButtonText: 'ยกเลิก',
         confirmButtonColor: '#dc2626'
-      }).then(function(result) {
-        if (!result.isConfirmed) return;
+      }, function(confirmed) {
+        if (!confirmed) return;
         setLoading(true, 'กำลังลบออร์เดอร์...');
         callApi('deleteOrder', { pin: adminPin, orderId: o.orderId })
           .then(function(res) {
             setLoading(false);
             if (res && res.success) {
-              Swal.fire({ icon: 'success', title: 'ลบเรียบร้อยแล้ว', text: res.message, timer: 1400, showConfirmButton: false });
+              showAlertBox({ icon: 'success', title: 'ลบเรียบร้อยแล้ว', text: res.message, timer: 1400, showConfirmButton: false });
               loadAdminDashboard(document.getElementById('adminDateFilter').value);
             } else {
-              Swal.fire('ผิดพลาด', (res && res.message) ? res.message : 'ลบไม่สำเร็จ', 'error');
+              showAlertBox({ icon: 'error', title: 'ผิดพลาด', text: (res && res.message) ? res.message : 'ลบไม่สำเร็จ' });
             }
           })
           .catch(function(err) {
             setLoading(false);
-            Swal.fire('ผิดพลาด', err && err.message ? err.message : String(err), 'error');
+            showAlertBox({ icon: 'error', title: 'ผิดพลาด', text: err && err.message ? err.message : String(err) });
           });
       });
     }
@@ -1335,7 +1371,7 @@
         new_pin: document.getElementById('setNewPin').value
       };
 
-      if (!payload.delivery_date) return Swal.fire('กรุณาเลือกวันส่ง', 'โปรดระบุวันที่จัดส่งสินค้าครับ', 'warning');
+      if (!payload.delivery_date) return showAlertBox({ icon: 'warning', title: 'กรุณาเลือกวันส่ง', text: 'โปรดระบุวันที่จัดส่งสินค้าครับ' });
 
       setLoading(true, 'กำลังบันทึกการตั้งค่า...');
       callApi('saveAdminSettings', { pin: adminPin, newSettings: payload })
@@ -1343,15 +1379,15 @@
           setLoading(false);
           if (res && res.success) {
             if (payload.new_pin && payload.new_pin.trim().length >= 4) adminPin = payload.new_pin.trim();
-            Swal.fire('สำเร็จ', res.message, 'success');
+            showAlertBox({ icon: 'success', title: 'สำเร็จ', text: res.message });
             loadAdminDashboard(payload.delivery_date);
           } else {
-            Swal.fire('ผิดพลาด', (res && res.message) ? res.message : 'บันทึกไม่สำเร็จ', 'error');
+            showAlertBox({ icon: 'error', title: 'ผิดพลาด', text: (res && res.message) ? res.message : 'บันทึกไม่สำเร็จ' });
           }
         })
         .catch(function(err) {
           setLoading(false);
-          Swal.fire('ผิดพลาด', err && err.message ? err.message : String(err), 'error');
+          showAlertBox({ icon: 'error', title: 'ผิดพลาด', text: err && err.message ? err.message : String(err) });
         });
     }
 
@@ -1363,12 +1399,12 @@
             loadAdminDashboard(document.getElementById('adminDateFilter').value);
           } else {
             setLoading(false);
-            Swal.fire('ผิดพลาด', (res && res.message) ? res.message : 'อัปเดตไม่สำเร็จ', 'error');
+            showAlertBox({ icon: 'error', title: 'ผิดพลาด', text: (res && res.message) ? res.message : 'อัปเดตไม่สำเร็จ' });
           }
         })
         .catch(function(err) {
           setLoading(false);
-          Swal.fire('ผิดพลาด', err && err.message ? err.message : String(err), 'error');
+          showAlertBox({ icon: 'error', title: 'ผิดพลาด', text: err && err.message ? err.message : String(err) });
         });
     }
 
@@ -1378,11 +1414,11 @@
       callApi('sendProductionSummaryToLine', { pin: adminPin, targetDate: targetDate })
         .then(function(res) {
           setLoading(false);
-          Swal.fire(res.success ? 'ส่งสำเร็จ' : 'ส่งไม่สำเร็จ', res.message, res.success ? 'success' : 'error');
+          showAlertBox({ icon: res.success ? 'success' : 'error', title: res.success ? 'ส่งสำเร็จ' : 'ส่งไม่สำเร็จ', text: res.message });
         })
         .catch(function(err) {
           setLoading(false);
-          Swal.fire('ผิดพลาด', err && err.message ? err.message : String(err), 'error');
+          showAlertBox({ icon: 'error', title: 'ผิดพลาด', text: err && err.message ? err.message : String(err) });
         });
     }
   </script>
