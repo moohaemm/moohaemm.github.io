@@ -81,9 +81,9 @@
         <p class="text-xs text-gray-500">กดปุ่มด้านล่างเพื่อเพิ่มเพื่อน LINE OA ข้าวเกรียบคุณเต้<br>ระบบจะใช้บัญชี LINE ของคุณสั่งซื้อทันที ไม่ต้องกรอกชื่อ</p>
       </div>
       <div class="space-y-2.5 pt-1">
-        <a id="btnAddFriendDirect" href="#" class="flex items-center justify-center gap-2 w-full bg-[#06C755] hover:bg-[#05b34c] active:scale-[0.99] text-white font-semibold py-3.5 px-4 rounded-xl shadow transition text-sm">
+        <button type="button" onclick="openAddFriendPage()" class="flex items-center justify-center gap-2 w-full bg-[#06C755] hover:bg-[#05b34c] active:scale-[0.99] text-white font-semibold py-3.5 px-4 rounded-xl shadow transition text-sm">
           ➕ เพิ่มเพื่อน LINE OA ข้าวเกรียบคุณเต้
-        </a>
+        </button>
         <button type="button" onclick="recheckFriendship()" class="w-full bg-amber-50 hover:bg-amber-100 text-amber-800 font-semibold py-2.5 px-4 rounded-xl border border-amber-200 text-xs transition">
           🔄 เพิ่มเพื่อนแล้ว กดตรวจสอบอีกครั้ง
         </button>
@@ -284,7 +284,7 @@
 
         <div>
           <label class="block text-xs font-medium text-gray-600 mb-1">LINE OA Basic ID ร้าน (ต้องมี @ นำหน้า)</label>
-          <input type="text" id="setLineOaId" placeholder="เช่น @123abcde" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 outline-none">
+          <input type="text" id="setLineOaId" placeholder="เช่น @449mlynb" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 outline-none">
         </div>
 
         <div class="pt-2 border-t border-gray-100">
@@ -298,12 +298,13 @@
   </section>
 
   <script>
-    // ================= ตั้งค่าการเชื่อมต่อ 2 บรรทัดนี้ =================
-    var LIFF_ID = 'ใส่_LIFF_ID_ที่นี่'; // เช่น '2001234567-AbCdEfGh'
-    var GAS_API_URL = 'https://script.google.com/macros/s/AKfycby3M9BV0MNPljUVxA2SqLN_d4JmzRlhAlcItkgtIpZH87ZRhilh4AF2IvctJfLEH9i_Og/exec'; // ลงท้ายด้วย /exec
-    // ===============================================================
+    // ================= การตั้งค่าเชื่อมต่อระบบ =================
+    var LIFF_ID = '2012890987-IP8mAN6W';
+    var GAS_API_URL = 'https://script.google.com/macros/s/AKfycbwyhRoE4oRGYA2suqA_8N6WZMHHqnftxW48W9CjnsnAfOSS2gng4GopW8ow0Ee5D6_WhA/exec';
+    var FALLBACK_LINE_OA_ID = '@449mlynb';
+    // ========================================================
 
-    var appData = { flavors: [], settings: {}, lineOaId: '' };
+    var appData = { flavors: [], settings: {}, lineOaId: FALLBACK_LINE_OA_ID };
     var lineProfile = null;
     var isFriendWithOA = false;
     var adminAllFlavors = [];
@@ -344,7 +345,7 @@
     }
 
     /**
-     * เรียก API ไปยัง Google Apps Script (ใช้ text/plain เพื่อไม่ให้ติด CORS Preflight)
+     * เรียก API ไปยัง Google Apps Script พร้อมตรวจรูปแบบ JSON ชัดเจน
      */
     function callApi(action, payload) {
       return fetch(GAS_API_URL, {
@@ -353,41 +354,69 @@
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({ action: action, payload: payload || {} })
       }).then(function(res) {
-        return res.json();
+        return res.text().then(function(txt) {
+          try {
+            return JSON.parse(txt);
+          } catch (parseErr) {
+            throw new Error('GAS API ไม่ได้ส่งค่า JSON (กรุณาเช็ก Deploy Code.gs เป็น New version และเปิดสิทธิ์ Who has access = Anyone)');
+          }
+        });
       });
     }
 
     /**
-     * เริ่มต้นเชื่อมต่อ LINE LIFF → ตรวจสถานะเพื่อน → ดึงข้อมูลร้าน
+     * เปิดหน้าเพิ่มเพื่อน LINE OA (รองรับทั้งในแอป LINE และเบราว์เซอร์)
+     */
+    function openAddFriendPage() {
+      var oaId = appData.lineOaId || FALLBACK_LINE_OA_ID;
+      var url = 'https://line.me/R/ti/p/' + encodeURIComponent(oaId);
+      if (typeof liff !== 'undefined' && liff.isInClient()) {
+        liff.openWindow({ url: url, external: true });
+      } else {
+        window.open(url, '_blank');
+      }
+    }
+
+    /**
+     * เริ่มต้นเชื่อมต่อ LINE LIFF แบบแยกตรวจทีละขั้น เพื่อให้รู้สาเหตุทันทีหากเกิด Error
      */
     window.onload = function() {
       initLiffAndLoad();
     };
 
     function initLiffAndLoad() {
+      var currentStep = '1. เริ่มต้น LIFF (liff.init)';
       setLoading(true, 'กำลังเชื่อมต่อบัญชี LINE...');
+
       liff.init({ liffId: LIFF_ID })
         .then(function() {
           if (!liff.isLoggedIn()) {
             liff.login();
             return null;
           }
-          setLoading(true, 'กำลังตรวจสอบสถานะเพื่อน LINE OA...');
-          return Promise.all([
-            liff.getProfile(),
-            liff.getFriendship(),
-            callApi('getInitialData', {})
-          ]);
+
+          currentStep = '2. ดึงโปรไฟล์บัญชี LINE (getProfile)';
+          setLoading(true, 'กำลังดึงข้อมูลบัญชี LINE...');
+          return liff.getProfile().then(function(profile) {
+            lineProfile = profile;
+
+            currentStep = '3. ตรวจสอบสถานะเพื่อน LINE OA (getFriendship)';
+            setLoading(true, 'กำลังตรวจสอบสถานะเพื่อน LINE OA...');
+            return liff.getFriendship().then(function(friendship) {
+              isFriendWithOA = Boolean(friendship && friendship.friendFlag);
+
+              currentStep = '4. โหลดข้อมูลร้านจาก Google Sheets (GAS API)';
+              setLoading(true, 'กำลังโหลดรายการข้าวเกรียบ...');
+              return callApi('getInitialData', {});
+            });
+          });
         })
-        .then(function(results) {
-          if (!results) return;
-          lineProfile = results[0];
-          var friendship = results[1];
-          appData = results[2] || { flavors: [], settings: {}, lineOaId: '' };
-          isFriendWithOA = Boolean(friendship && friendship.friendFlag);
+        .then(function(res) {
+          if (!res) return;
+          appData = res || { flavors: [], settings: {}, lineOaId: FALLBACK_LINE_OA_ID };
+          if (!appData.lineOaId) appData.lineOaId = FALLBACK_LINE_OA_ID;
 
           if (isFriendWithOA && lineProfile && lineProfile.userId) {
-            // บันทึกเพื่อนไลน์ลงชีต LineFriends อัตโนมัติแบบเบื้องหลัง
             callApi('syncLineFriend', {
               userId: lineProfile.userId,
               displayName: lineProfile.displayName,
@@ -400,11 +429,21 @@
         })
         .catch(function(err) {
           setLoading(false);
-          Swal.fire(
-            'เชื่อมต่อ LINE ไม่สำเร็จ',
-            'กรุณาเปิดผ่านแอป LINE หรือตรวจสอบค่า LIFF_ID และสิทธิ์การเผยแพร่ Channel (' + (err && err.message ? err.message : err) + ')',
-            'error'
-          );
+          var detail = (err && err.message) ? err.message : String(err);
+          Swal.fire({
+            icon: 'error',
+            title: 'เชื่อมต่อไม่สำเร็จ',
+            html:
+              '<div class="text-left text-xs bg-red-50 border border-red-200 rounded-xl p-3 space-y-1.5">' +
+                '<div class="font-bold text-red-800">จุดที่ติดปัญหา: ' + escapeHtml(currentStep) + '</div>' +
+                '<div class="text-red-700 break-words">รายละเอียด: ' + escapeHtml(detail) + '</div>' +
+              '</div>' +
+              '<p class="text-[11px] text-gray-500 mt-3">ตรวจสอบ: 1) Channel เป็น Published แล้ว 2) ผูก Linked LINE Official Account แล้ว 3) Bot link = On (Aggressive) 4) Deploy Code.gs สิทธิ์ Anyone</p>',
+            confirmButtonText: 'ลองใหม่',
+            confirmButtonColor: '#d97706'
+          }).then(function(r) {
+            if (r.isConfirmed) window.location.reload();
+          });
         });
     }
 
@@ -437,7 +476,8 @@
       setLoading(true, 'กำลังอัปเดตข้อมูลร้าน...');
       callApi('getInitialData', {})
         .then(function(res) {
-          appData = res || { flavors: [], settings: {}, lineOaId: '' };
+          appData = res || { flavors: [], settings: {}, lineOaId: FALLBACK_LINE_OA_ID };
+          if (!appData.lineOaId) appData.lineOaId = FALLBACK_LINE_OA_ID;
           renderCustomerView();
           setLoading(false);
         })
@@ -450,7 +490,6 @@
     function renderCustomerView() {
       var s = appData.settings || {};
       var activeFlavors = appData.flavors || [];
-      var lineOaId = appData.lineOaId || '';
 
       document.getElementById('displayDeliveryDate').textContent = formatThaiDate(s.delivery_date, true);
       document.getElementById('displayRoundNote').textContent = s.round_note || '';
@@ -465,7 +504,6 @@
       var timeLimitInfo = document.getElementById('timeLimitInfo');
       var qtyLimitInfo = document.getElementById('qtyLimitInfo');
 
-      // ล้างรสชาติที่ปิดขายออกจากตะกร้า
       var activeSet = {};
       for (var a = 0; a < activeFlavors.length; a++) activeSet[activeFlavors[a].name] = true;
       var cartKeys = Object.keys(cart);
@@ -502,10 +540,7 @@
         }
         autoCloseBadges.classList.toggle('hidden', !hasBadge);
 
-        // เช็กสถานะเพื่อน LINE OA จริงจาก LIFF
         if (!isFriendWithOA) {
-          var addBtn = document.getElementById('btnAddFriendDirect');
-          addBtn.href = lineOaId ? ('https://line.me/R/ti/p/' + encodeURIComponent(lineOaId)) : '#';
           needFriendCard.classList.remove('hidden');
           formSection.classList.add('hidden');
           bottomBar.classList.add('hidden');
@@ -539,7 +574,6 @@
         bottomBar.classList.add('hidden');
       }
 
-      // แสดงรายการรสชาติ
       var listEl = document.getElementById('flavorList');
       listEl.innerHTML = '';
       for (var i = 0; i < activeFlavors.length; i++) {
@@ -840,7 +874,6 @@
 
           renderAdminFlavorToggles();
 
-          // รายชื่อเพื่อนไลน์ลูกค้า
           var friends = res.lineFriends || [];
           document.getElementById('statFriendsCount').textContent = friends.length;
           var friendsEl = document.getElementById('adminFriendsList');
@@ -876,7 +909,7 @@
           document.getElementById('setIsOpen').checked = Boolean(st.is_open);
           document.getElementById('setPrice').value = st.price_per_pack || 25;
           document.getElementById('setRoundNote').value = st.round_note || '';
-          document.getElementById('setLineOaId').value = st.line_oa_id || '';
+          document.getElementById('setLineOaId').value = st.line_oa_id || FALLBACK_LINE_OA_ID;
           document.getElementById('setAutoCloseTime').checked = Boolean(st.auto_close_by_time);
           document.getElementById('setCloseDate').value = st.close_date || st.delivery_date || '';
           document.getElementById('setCloseTime').value = st.close_time || '18:00';
