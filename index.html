@@ -1,1 +1,1067 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>พรีออร์เดอร์ ข้าวเกรียบคุณเต้</title>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <!-- LINE LIFF SDK v2 -->
+  <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <style>
+    body { font-family: 'Prompt', sans-serif; background-color: #fffbeb; -webkit-tap-highlight-color: transparent; }
+    input, select, textarea { font-size: 16px !important; }
+  </style>
+</head>
+<body class="pb-28 text-gray-800">
 
+  <!-- Header -->
+  <header class="bg-gradient-to-r from-amber-600 to-orange-500 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-lg mx-auto px-4 py-3 flex items-center justify-between">
+      <div>
+        <h1 class="text-lg font-bold tracking-wide">🍘 ข้าวเกรียบคุณเต้</h1>
+        <p class="text-xs text-amber-100">อร่อยจนหยุดไม่อยู่ • พรีออร์เดอร์</p>
+      </div>
+      <button id="btnToggleAdmin" onclick="handleAdminButton()" class="text-xs bg-white/20 hover:bg-white/30 px-3 py-1.5 rounded-full backdrop-blur-sm transition">
+        🔒 แอดมิน
+      </button>
+    </div>
+  </header>
+
+  <!-- Loading Overlay -->
+  <div id="loadingOverlay" class="fixed inset-0 bg-white/85 z-50 flex flex-col items-center justify-center">
+    <div class="w-10 h-10 border-4 border-amber-500 border-t-transparent rounded-full animate-spin"></div>
+    <p id="loadingText" class="mt-3 text-sm text-amber-800 font-medium">กำลังเชื่อมต่อบัญชี LINE...</p>
+  </div>
+
+  <!-- ==================== หน้าร้านสำหรับลูกค้า ==================== -->
+  <main id="customerView" class="max-w-lg mx-auto px-4 pt-4 space-y-4">
+
+    <!-- การ์ดแสดงรอบจัดส่ง -->
+    <div class="bg-white rounded-2xl p-4 shadow-sm border border-amber-200">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-medium text-gray-500">รอบจัดส่งสินค้า</span>
+        <span id="badgeStatus" class="text-xs font-semibold px-2.5 py-0.5 rounded-full"></span>
+      </div>
+      <div id="displayDeliveryDate" class="text-xl font-bold text-amber-700 mt-1">-</div>
+      <p id="displayRoundNote" class="text-xs text-gray-500 mt-1"></p>
+
+      <div id="autoCloseBadges" class="hidden mt-3 pt-2.5 border-t border-amber-100 space-y-2">
+        <div id="timeLimitInfo" class="hidden text-xs text-amber-800 bg-amber-50 px-3 py-1.5 rounded-lg flex items-center gap-1.5">
+          <span>⏰</span>
+          <span id="timeLimitText"></span>
+        </div>
+        <div id="qtyLimitInfo" class="hidden bg-emerald-50 px-3 py-2 rounded-lg space-y-1">
+          <div class="flex items-center justify-between text-xs text-emerald-800 font-medium">
+            <span id="qtyLimitText"></span>
+            <span id="qtyRemainingText" class="font-bold"></span>
+          </div>
+          <div class="w-full bg-emerald-200/70 rounded-full h-1.5 overflow-hidden">
+            <div id="qtyProgressBar" class="bg-emerald-500 h-1.5 rounded-full transition-all" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- แจ้งเตือนเมื่อปิดรับพรีออร์เดอร์ -->
+    <div id="closedBanner" class="hidden bg-red-50 border border-red-200 text-red-700 rounded-2xl p-5 text-center shadow-sm space-y-3">
+      <div>
+        <div id="closedIcon" class="text-3xl mb-2">⏰</div>
+        <h2 id="closedTitle" class="font-bold text-base">ขณะนี้ปิดรับพรีออร์เดอร์ชั่วคราว</h2>
+        <p id="closedSubtitle" class="text-xs text-red-600 mt-1">กรุณารอเปิดรับรอบจัดส่งถัดไป ขอบคุณครับ</p>
+      </div>
+    </div>
+
+    <!-- หน้าบังคับเพิ่มเพื่อน LINE OA (แสดงเฉพาะเมื่อยังไม่เป็นเพื่อนกับร้าน) -->
+    <div id="needFriendCard" class="hidden bg-white rounded-2xl p-6 shadow-sm border-2 border-emerald-200 text-center space-y-4">
+      <div class="inline-flex items-center justify-center w-14 h-14 rounded-full bg-emerald-100 text-3xl">💬</div>
+      <div class="space-y-1">
+        <h2 class="font-bold text-base text-gray-800">กรุณาเพิ่มเพื่อน LINE ร้านก่อนสั่งซื้อ</h2>
+        <p class="text-xs text-gray-500">กดปุ่มด้านล่างเพื่อเพิ่มเพื่อน LINE OA ข้าวเกรียบคุณเต้<br>ระบบจะใช้บัญชี LINE ของคุณสั่งซื้อทันที ไม่ต้องกรอกชื่อ</p>
+      </div>
+      <div class="space-y-2.5 pt-1">
+        <a id="btnAddFriendDirect" href="#" class="flex items-center justify-center gap-2 w-full bg-[#06C755] hover:bg-[#05b34c] active:scale-[0.99] text-white font-semibold py-3.5 px-4 rounded-xl shadow transition text-sm">
+          ➕ เพิ่มเพื่อน LINE OA ข้าวเกรียบคุณเต้
+        </a>
+        <button type="button" onclick="recheckFriendship()" class="w-full bg-amber-50 hover:bg-amber-100 text-amber-800 font-semibold py-2.5 px-4 rounded-xl border border-amber-200 text-xs transition">
+          🔄 เพิ่มเพื่อนแล้ว กดตรวจสอบอีกครั้ง
+        </button>
+      </div>
+    </div>
+
+    <!-- หน้าสั่งซื้อ (ปลดล็อกอัตโนมัติเมื่อเป็นเพื่อน LINE OA แล้ว) -->
+    <div id="orderFormSection" class="hidden space-y-4">
+
+      <!-- การ์ดบัญชี LINE ลูกค้า (ดึงอัตโนมัติ ไม่ต้องพิมพ์) -->
+      <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-emerald-200 flex items-center gap-3">
+        <img id="lineAvatar" src="" alt="LINE" class="w-12 h-12 rounded-full object-cover border-2 border-emerald-400 bg-emerald-50">
+        <div class="min-w-0 flex-1">
+          <div class="text-[11px] text-emerald-600 font-semibold">✅ สั่งซื้อด้วยบัญชี LINE</div>
+          <div id="lineDisplayNameText" class="text-base font-bold text-gray-800 truncate">-</div>
+        </div>
+      </div>
+
+      <!-- เลือกรสชาติและจำนวน -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-amber-100">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="font-semibold text-sm text-amber-900">🛒 เลือกรสชาติที่มีจำหน่ายรอบนี้</h2>
+          <span id="priceTag" class="text-xs bg-amber-100 text-amber-800 font-semibold px-2.5 py-1 rounded-lg">ซองละ 25 ฿</span>
+        </div>
+        <div id="flavorList" class="divide-y divide-gray-100"></div>
+      </div>
+
+      <!-- หมายเหตุเพิ่มเติม (ไม่บังคับกรอก) -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-amber-100">
+        <label class="block text-xs font-medium text-gray-500 mb-1.5">📝 หมายเหตุ / จุดนัดรับ (ไม่บังคับกรอก)</label>
+        <input type="text" id="custNote" placeholder="เว้นว่างไว้ได้ หรือระบุจุดนัดรับเพิ่มเติม" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-amber-500 focus:ring-2 focus:ring-amber-100 outline-none">
+      </div>
+    </div>
+  </main>
+
+  <!-- แถบสรุปยอดด้านล่าง -->
+  <div id="bottomBar" class="hidden fixed bottom-0 inset-x-0 bg-white border-t border-amber-200 shadow-lg z-30">
+    <div class="max-w-lg mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div>
+        <div class="text-xs text-gray-500">รวม <span id="sumQty" class="font-bold text-gray-800">0</span> ซอง</div>
+        <div class="text-lg font-bold text-emerald-600 leading-tight"><span id="sumPrice">0</span> บาท</div>
+      </div>
+      <button onclick="submitCustomerOrder()" class="flex-1 max-w-[220px] bg-amber-600 hover:bg-amber-700 active:scale-95 text-white font-semibold py-3 px-4 rounded-xl shadow transition">
+        ยืนยันสั่งพรีออร์เดอร์
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== หน้าจัดการสำหรับแอดมิน ==================== -->
+  <section id="adminView" class="hidden max-w-lg mx-auto px-4 pt-4 pb-10 space-y-4">
+    <div class="grid grid-cols-4 bg-amber-100 p-1 rounded-xl gap-1">
+      <button id="tabOrdersBtn" onclick="switchAdminTab('orders')" class="py-2 text-[11px] sm:text-xs font-semibold rounded-lg bg-white text-amber-800 shadow-sm transition">📋 ออร์เดอร์</button>
+      <button id="tabFriendsBtn" onclick="switchAdminTab('friends')" class="py-2 text-[11px] sm:text-xs font-semibold rounded-lg text-amber-700 transition">👥 ลูกค้าไลน์</button>
+      <button id="tabFlavorsBtn" onclick="switchAdminTab('flavors')" class="py-2 text-[11px] sm:text-xs font-semibold rounded-lg text-amber-700 transition">🍘 รสชาติ</button>
+      <button id="tabSettingsBtn" onclick="switchAdminTab('settings')" class="py-2 text-[11px] sm:text-xs font-semibold rounded-lg text-amber-700 transition">⚙️ ตั้งค่า</button>
+    </div>
+
+    <!-- แท็บ 1: ออร์เดอร์ -->
+    <div id="adminTabOrders" class="space-y-4">
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-amber-100 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <label class="text-xs font-semibold text-gray-600 whitespace-nowrap">เลือกดูรอบส่ง:</label>
+          <select id="adminDateFilter" onchange="loadAdminDashboard(this.value)" class="flex-1 px-3 py-2 rounded-xl border border-gray-300 bg-gray-50 text-sm"></select>
+        </div>
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="bg-amber-50 p-2.5 rounded-xl">
+            <div class="text-[11px] text-gray-500">ออร์เดอร์</div>
+            <div id="statOrders" class="text-lg font-bold text-amber-800">0</div>
+          </div>
+          <div class="bg-blue-50 p-2.5 rounded-xl">
+            <div class="text-[11px] text-gray-500">รวมทั้งหมด</div>
+            <div class="text-lg font-bold text-blue-700"><span id="statPacks">0</span> <span class="text-xs font-normal">ซอง</span></div>
+          </div>
+          <div class="bg-emerald-50 p-2.5 rounded-xl">
+            <div class="text-[11px] text-gray-500">ยอดเงิน</div>
+            <div class="text-lg font-bold text-emerald-700"><span id="statRevenue">0</span> <span class="text-xs font-normal">฿</span></div>
+          </div>
+        </div>
+        <div class="pt-2 border-t border-gray-100">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-gray-700">ยอดที่ต้องเตรียม (ไม่รวมยกเลิก)</span>
+            <button onclick="sendSummaryLine()" class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded-lg transition">ส่งสรุปเข้า LINE</button>
+          </div>
+          <div id="flavorSummaryGrid" class="grid grid-cols-2 gap-2 text-xs"></div>
+        </div>
+      </div>
+      <div id="adminOrderList" class="space-y-3"></div>
+    </div>
+
+    <!-- แท็บ 2: ลูกค้าไลน์ -->
+    <div id="adminTabFriends" class="hidden space-y-3">
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-amber-100 flex items-center justify-between">
+        <div>
+          <h2 class="font-semibold text-base text-amber-900">👥 ฐานข้อมูลเพื่อนไลน์ลูกค้า</h2>
+          <p class="text-xs text-gray-500">ดึงอัตโนมัติจาก LINE LIFF ลงชีต LineFriends</p>
+        </div>
+        <div class="bg-emerald-50 text-emerald-700 font-bold text-sm px-3 py-1.5 rounded-xl">
+          <span id="statFriendsCount">0</span> คน
+        </div>
+      </div>
+      <div id="adminFriendsList" class="space-y-2.5"></div>
+    </div>
+
+    <!-- แท็บ 3: รสชาติ -->
+    <div id="adminTabFlavors" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-amber-100 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="font-semibold text-base text-amber-900">🍘 จัดการรสชาติที่เปิดขาย</h2>
+            <p class="text-xs text-gray-500">เปิดขายอยู่ <span id="activeFlavorCount" class="font-bold text-emerald-600">0</span> / <span id="totalFlavorCount">0</span> รสชาติ</p>
+          </div>
+          <div class="flex gap-1.5">
+            <button type="button" onclick="toggleAllFlavors(true)" class="text-xs bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1.5 rounded-lg font-medium">เปิดทั้งหมด</button>
+            <button type="button" onclick="toggleAllFlavors(false)" class="text-xs bg-gray-100 text-gray-600 border border-gray-200 px-2.5 py-1.5 rounded-lg font-medium">ปิดทั้งหมด</button>
+          </div>
+        </div>
+        <div id="adminFlavorToggleList" class="divide-y divide-gray-100 max-h-[55vh] overflow-y-auto pr-1"></div>
+        <button onclick="saveFlavors()" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-semibold py-3 rounded-xl shadow transition">💾 บันทึกสถานะรสชาติ</button>
+      </div>
+    </div>
+
+    <!-- แท็บ 4: ตั้งค่า -->
+    <div id="adminTabSettings" class="hidden space-y-4">
+      <div id="adminStatusAlert" class="hidden rounded-2xl p-3.5 text-xs font-medium border"></div>
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-amber-100 space-y-4">
+        <h2 class="font-semibold text-base text-amber-900">📅 ตั้งค่ารอบส่งพรีออร์เดอร์</h2>
+
+        <div>
+          <label class="block text-xs font-medium text-gray-600 mb-1">เลือกวันที่จัดส่งสินค้า</label>
+          <input type="date" id="setDeliveryDate" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 outline-none">
+        </div>
+
+        <div class="flex items-center justify-between bg-amber-50 p-3.5 rounded-xl border border-amber-200/70">
+          <div>
+            <div class="text-sm font-semibold text-gray-800">สถานะการเปิด-ปิดพรีออร์เดอร์</div>
+            <div class="text-xs text-gray-500">เปิดไว้เพื่อให้ลูกค้าสั่งได้</div>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input type="checkbox" id="setIsOpen" class="sr-only peer">
+            <div class="w-12 h-6 bg-gray-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:bg-emerald-500 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all"></div>
+          </label>
+        </div>
+
+        <div class="rounded-2xl border border-amber-200 bg-orange-50/40 p-4 space-y-4">
+          <div>
+            <h3 class="text-sm font-bold text-amber-900">🎯 ระบบปิดรับออร์เดอร์อัตโนมัติ</h3>
+            <p class="text-[11px] text-gray-500">เปิดใช้งานตามวัน-เวลา และ/หรือ จำนวนซองได้พร้อมกัน</p>
+          </div>
+
+          <div class="space-y-2.5 bg-white p-3 rounded-xl border border-amber-100">
+            <label class="flex items-center gap-2.5 cursor-pointer">
+              <input type="checkbox" id="setAutoCloseTime" onchange="toggleAutoCloseInputs()" class="w-5 h-5 accent-amber-600 rounded">
+              <span class="text-sm font-semibold text-gray-800">ปิดรับอัตโนมัติเมื่อถึงวันเวลา</span>
+            </label>
+            <div id="autoTimeFields" class="grid grid-cols-2 gap-2 pt-1">
+              <div>
+                <label class="block text-[11px] text-gray-500 mb-1">วันที่ปิดรับ</label>
+                <input type="date" id="setCloseDate" class="w-full px-2.5 py-2 rounded-lg border border-gray-300 text-sm outline-none">
+              </div>
+              <div>
+                <label class="block text-[11px] text-gray-500 mb-1">เวลาปิดรับ</label>
+                <input type="time" id="setCloseTime" class="w-full px-2.5 py-2 rounded-lg border border-gray-300 text-sm outline-none">
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-2.5 bg-white p-3 rounded-xl border border-amber-100">
+            <label class="flex items-center gap-2.5 cursor-pointer">
+              <input type="checkbox" id="setAutoCloseQty" onchange="toggleAutoCloseInputs()" class="w-5 h-5 accent-amber-600 rounded">
+              <span class="text-sm font-semibold text-gray-800">ปิดรับอัตโนมัติเมื่อครบจำนวนซอง</span>
+            </label>
+            <div id="autoQtyFields" class="space-y-2 pt-1">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-medium text-gray-600 whitespace-nowrap">เป้าหมาย:</span>
+                <input type="number" id="setMaxPacks" min="1" oninput="updateTargetPreview()" class="flex-1 px-3 py-2 rounded-lg border border-gray-300 text-right font-bold text-amber-800 outline-none">
+                <span class="text-xs text-gray-600">ซอง</span>
+              </div>
+              <div class="inline-flex items-center gap-1.5 bg-amber-100 text-amber-900 text-xs font-semibold px-3 py-1 rounded-full">
+                <span>ปัจจุบัน :</span>
+                <span id="adminCurrentPacksText">0</span>
+                <span>/</span>
+                <span id="adminMaxPacksText">100</span>
+                <span>ซอง</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-gray-600 mb-1">ราคาต่อซอง (บาท)</label>
+          <input type="number" id="setPrice" min="1" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 outline-none">
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-gray-600 mb-1">ข้อความแจ้งลูกค้าใต้รอบวันส่ง</label>
+          <input type="text" id="setRoundNote" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 outline-none">
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-gray-600 mb-1">LINE OA Basic ID ร้าน (ต้องมี @ นำหน้า)</label>
+          <input type="text" id="setLineOaId" placeholder="เช่น @123abcde" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 outline-none">
+        </div>
+
+        <div class="pt-2 border-t border-gray-100">
+          <label class="block text-xs font-medium text-gray-600 mb-1">เปลี่ยนรหัส PIN แอดมิน (เว้นว่างหากไม่เปลี่ยน)</label>
+          <input type="password" id="setNewPin" inputmode="numeric" placeholder="อย่างน้อย 4 หลัก" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 outline-none">
+        </div>
+
+        <button onclick="saveSettings()" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-semibold py-3 rounded-xl shadow transition">💾 บันทึกการตั้งค่า</button>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    // ================= ตั้งค่าการเชื่อมต่อ 2 บรรทัดนี้ =================
+    var LIFF_ID = 'ใส่_LIFF_ID_ที่นี่'; // เช่น '2001234567-AbCdEfGh'
+    var GAS_API_URL = 'https://script.google.com/macros/s/AKfycby3M9BV0MNPljUVxA2SqLN_d4JmzRlhAlcItkgtIpZH87ZRhilh4AF2IvctJfLEH9i_Og/exec'; // ลงท้ายด้วย /exec
+    // ===============================================================
+
+    var appData = { flavors: [], settings: {}, lineOaId: '' };
+    var lineProfile = null;
+    var isFriendWithOA = false;
+    var adminAllFlavors = [];
+    var cart = {};
+    var isAdminMode = false;
+    var adminPin = '';
+    var currentRoundPacksCache = 0;
+
+    function setLoading(show, text) {
+      var el = document.getElementById('loadingOverlay');
+      if (text) document.getElementById('loadingText').textContent = text;
+      if (el) el.style.display = show ? 'flex' : 'none';
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatThaiDate(dateStr, includeDay) {
+      if (includeDay === undefined) includeDay = true;
+      if (!dateStr || String(dateStr).indexOf('-') === -1) return '-';
+      var parts = String(dateStr).split('-');
+      var y = parseInt(parts[0], 10);
+      var m = parseInt(parts[1], 10);
+      var d = parseInt(parts[2], 10);
+      var dt = new Date(y, m - 1, d);
+      var days = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+      var months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+      if (includeDay) {
+        return 'วัน' + days[dt.getDay()] + 'ที่ ' + d + ' ' + months[m - 1] + ' ' + (y + 543);
+      }
+      return d + ' ' + months[m - 1] + ' ' + (y + 543);
+    }
+
+    /**
+     * เรียก API ไปยัง Google Apps Script (ใช้ text/plain เพื่อไม่ให้ติด CORS Preflight)
+     */
+    function callApi(action, payload) {
+      return fetch(GAS_API_URL, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: action, payload: payload || {} })
+      }).then(function(res) {
+        return res.json();
+      });
+    }
+
+    /**
+     * เริ่มต้นเชื่อมต่อ LINE LIFF → ตรวจสถานะเพื่อน → ดึงข้อมูลร้าน
+     */
+    window.onload = function() {
+      initLiffAndLoad();
+    };
+
+    function initLiffAndLoad() {
+      setLoading(true, 'กำลังเชื่อมต่อบัญชี LINE...');
+      liff.init({ liffId: LIFF_ID })
+        .then(function() {
+          if (!liff.isLoggedIn()) {
+            liff.login();
+            return null;
+          }
+          setLoading(true, 'กำลังตรวจสอบสถานะเพื่อน LINE OA...');
+          return Promise.all([
+            liff.getProfile(),
+            liff.getFriendship(),
+            callApi('getInitialData', {})
+          ]);
+        })
+        .then(function(results) {
+          if (!results) return;
+          lineProfile = results[0];
+          var friendship = results[1];
+          appData = results[2] || { flavors: [], settings: {}, lineOaId: '' };
+          isFriendWithOA = Boolean(friendship && friendship.friendFlag);
+
+          if (isFriendWithOA && lineProfile && lineProfile.userId) {
+            // บันทึกเพื่อนไลน์ลงชีต LineFriends อัตโนมัติแบบเบื้องหลัง
+            callApi('syncLineFriend', {
+              userId: lineProfile.userId,
+              displayName: lineProfile.displayName,
+              pictureUrl: lineProfile.pictureUrl || ''
+            }).catch(function() {});
+          }
+
+          renderCustomerView();
+          setLoading(false);
+        })
+        .catch(function(err) {
+          setLoading(false);
+          Swal.fire(
+            'เชื่อมต่อ LINE ไม่สำเร็จ',
+            'กรุณาเปิดผ่านแอป LINE หรือตรวจสอบค่า LIFF_ID และสิทธิ์การเผยแพร่ Channel (' + (err && err.message ? err.message : err) + ')',
+            'error'
+          );
+        });
+    }
+
+    function recheckFriendship() {
+      setLoading(true, 'กำลังตรวจสอบสถานะเพื่อนอีกครั้ง...');
+      liff.getFriendship()
+        .then(function(friendship) {
+          isFriendWithOA = Boolean(friendship && friendship.friendFlag);
+          if (isFriendWithOA && lineProfile) {
+            callApi('syncLineFriend', {
+              userId: lineProfile.userId,
+              displayName: lineProfile.displayName,
+              pictureUrl: lineProfile.pictureUrl || ''
+            }).catch(function() {});
+            renderCustomerView();
+            setLoading(false);
+            Swal.fire({ icon: 'success', title: 'เพิ่มเพื่อนเรียบร้อย!', text: 'สามารถเลือกรสชาติสั่งซื้อได้เลยครับ', timer: 1400, showConfirmButton: false });
+          } else {
+            setLoading(false);
+            Swal.fire('ยังไม่พบสถานะเพื่อน', 'กรุณากดปุ่มสีเขียว "เพิ่มเพื่อน LINE OA" ก่อนแล้วค่อยกดตรวจสอบอีกครั้งครับ', 'warning');
+          }
+        })
+        .catch(function(err) {
+          setLoading(false);
+          Swal.fire('ผิดพลาด', err && err.message ? err.message : String(err), 'error');
+        });
+    }
+
+    function loadInitialDataOnly() {
+      setLoading(true, 'กำลังอัปเดตข้อมูลร้าน...');
+      callApi('getInitialData', {})
+        .then(function(res) {
+          appData = res || { flavors: [], settings: {}, lineOaId: '' };
+          renderCustomerView();
+          setLoading(false);
+        })
+        .catch(function(err) {
+          setLoading(false);
+          Swal.fire('ผิดพลาด', 'ไม่สามารถโหลดข้อมูลร้านได้: ' + (err && err.message ? err.message : err), 'error');
+        });
+    }
+
+    function renderCustomerView() {
+      var s = appData.settings || {};
+      var activeFlavors = appData.flavors || [];
+      var lineOaId = appData.lineOaId || '';
+
+      document.getElementById('displayDeliveryDate').textContent = formatThaiDate(s.delivery_date, true);
+      document.getElementById('displayRoundNote').textContent = s.round_note || '';
+      document.getElementById('priceTag').textContent = 'ซองละ ' + (s.price_per_pack || 25) + ' ฿';
+
+      var badge = document.getElementById('badgeStatus');
+      var closedBanner = document.getElementById('closedBanner');
+      var needFriendCard = document.getElementById('needFriendCard');
+      var formSection = document.getElementById('orderFormSection');
+      var bottomBar = document.getElementById('bottomBar');
+      var autoCloseBadges = document.getElementById('autoCloseBadges');
+      var timeLimitInfo = document.getElementById('timeLimitInfo');
+      var qtyLimitInfo = document.getElementById('qtyLimitInfo');
+
+      // ล้างรสชาติที่ปิดขายออกจากตะกร้า
+      var activeSet = {};
+      for (var a = 0; a < activeFlavors.length; a++) activeSet[activeFlavors[a].name] = true;
+      var cartKeys = Object.keys(cart);
+      for (var c = 0; c < cartKeys.length; c++) {
+        if (!activeSet[cartKeys[c]]) delete cart[cartKeys[c]];
+      }
+
+      if (s.is_open && activeFlavors.length > 0) {
+        badge.textContent = '● เปิดรับพรีออร์เดอร์';
+        badge.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700';
+        closedBanner.classList.add('hidden');
+
+        var hasBadge = false;
+        if (s.auto_close_by_time && s.close_date) {
+          hasBadge = true;
+          timeLimitInfo.classList.remove('hidden');
+          document.getElementById('timeLimitText').textContent =
+            'ปิดรับออร์เดอร์: ' + formatThaiDate(s.close_date, false) + ' เวลา ' + (s.close_time || '18:00') + ' น.';
+        } else {
+          timeLimitInfo.classList.add('hidden');
+        }
+
+        if (s.auto_close_by_qty && s.max_packs > 0) {
+          hasBadge = true;
+          qtyLimitInfo.classList.remove('hidden');
+          var pct = Math.min(100, Math.round((s.current_packs / s.max_packs) * 100));
+          document.getElementById('qtyLimitText').textContent =
+            '📦 ยอดจองแล้ว ' + Number(s.current_packs || 0).toLocaleString() + ' / ' + Number(s.max_packs || 0).toLocaleString() + ' ซอง';
+          document.getElementById('qtyRemainingText').textContent =
+            'เหลืออีก ' + Number(s.remaining_packs || 0).toLocaleString() + ' ซอง';
+          document.getElementById('qtyProgressBar').style.width = pct + '%';
+        } else {
+          qtyLimitInfo.classList.add('hidden');
+        }
+        autoCloseBadges.classList.toggle('hidden', !hasBadge);
+
+        // เช็กสถานะเพื่อน LINE OA จริงจาก LIFF
+        if (!isFriendWithOA) {
+          var addBtn = document.getElementById('btnAddFriendDirect');
+          addBtn.href = lineOaId ? ('https://line.me/R/ti/p/' + encodeURIComponent(lineOaId)) : '#';
+          needFriendCard.classList.remove('hidden');
+          formSection.classList.add('hidden');
+          bottomBar.classList.add('hidden');
+        } else {
+          needFriendCard.classList.add('hidden');
+          formSection.classList.remove('hidden');
+          if (!isAdminMode) bottomBar.classList.remove('hidden');
+
+          if (lineProfile) {
+            document.getElementById('lineDisplayNameText').textContent = lineProfile.displayName || 'ลูกค้า LINE';
+            var avatarEl = document.getElementById('lineAvatar');
+            avatarEl.src = lineProfile.pictureUrl || 'https://cdn-icons-png.flaticon.com/512/149/149071.png';
+          }
+        }
+      } else {
+        var noFlavors = s.is_open && activeFlavors.length === 0;
+        badge.textContent = s.close_reason === 'qty' ? '● ยอดจองเต็มแล้ว' : '● ปิดรับชั่วคราว';
+        badge.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-red-100 text-red-700';
+        document.getElementById('closedIcon').textContent = s.close_reason === 'qty' ? '🎉' : (noFlavors ? '🍘' : '⏰');
+        document.getElementById('closedTitle').textContent = noFlavors
+          ? 'ยังไม่ได้เปิดรายการรสชาติในรอบนี้'
+          : (s.close_title || 'ขณะนี้ปิดรับพรีออร์เดอร์ชั่วคราว');
+        document.getElementById('closedSubtitle').textContent = noFlavors
+          ? 'กรุณารอทางร้านอัปเดตรสชาติที่เปิดจำหน่ายสักครู่นะครับ'
+          : (s.close_subtitle || 'กรุณารอเปิดรับรอบจัดส่งถัดไป ขอบคุณครับ');
+
+        autoCloseBadges.classList.add('hidden');
+        closedBanner.classList.remove('hidden');
+        needFriendCard.classList.add('hidden');
+        formSection.classList.add('hidden');
+        bottomBar.classList.add('hidden');
+      }
+
+      // แสดงรายการรสชาติ
+      var listEl = document.getElementById('flavorList');
+      listEl.innerHTML = '';
+      for (var i = 0; i < activeFlavors.length; i++) {
+        var f = activeFlavors[i];
+        if (cart[f.name] === undefined) cart[f.name] = 0;
+        var row = document.createElement('div');
+        row.className = 'py-3 flex items-center justify-between gap-2';
+        row.innerHTML =
+          '<div class="flex items-center gap-2.5">' +
+            '<span class="text-2xl">' + escapeHtml(f.icon || '🍘') + '</span>' +
+            '<div>' +
+              '<div class="font-medium text-gray-800 text-sm">รส' + escapeHtml(f.name) + '</div>' +
+              '<div class="text-xs text-gray-400">' + (s.price_per_pack || 25) + ' บาท / ซอง</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="flex items-center gap-2">' +
+            '<button type="button" onclick="changeQty(' + i + ', -1)" class="w-9 h-9 rounded-full bg-gray-100 hover:bg-gray-200 active:scale-90 font-bold text-lg text-gray-700 flex items-center justify-center">−</button>' +
+            '<input type="number" id="qty_' + i + '" value="' + cart[f.name] + '" min="0" onchange="setQty(' + i + ', this.value)" class="w-12 text-center font-bold text-gray-800 bg-transparent outline-none">' +
+            '<button type="button" onclick="changeQty(' + i + ', 1)" class="w-9 h-9 rounded-full bg-amber-100 hover:bg-amber-200 active:scale-90 font-bold text-lg text-amber-800 flex items-center justify-center">+</button>' +
+          '</div>';
+        listEl.appendChild(row);
+      }
+      updateSummaryBar();
+    }
+
+    function changeQty(idx, delta) {
+      var f = appData.flavors[idx];
+      if (!f) return;
+      var nextVal = Math.max(0, (cart[f.name] || 0) + delta);
+      cart[f.name] = nextVal;
+      var inputEl = document.getElementById('qty_' + idx);
+      if (inputEl) inputEl.value = nextVal;
+      updateSummaryBar();
+    }
+
+    function setQty(idx, val) {
+      var f = appData.flavors[idx];
+      if (!f) return;
+      var num = Math.max(0, parseInt(val, 10) || 0);
+      cart[f.name] = num;
+      var inputEl = document.getElementById('qty_' + idx);
+      if (inputEl) inputEl.value = num;
+      updateSummaryBar();
+    }
+
+    function updateSummaryBar() {
+      var totalQty = 0;
+      var flavors = appData.flavors || [];
+      for (var i = 0; i < flavors.length; i++) totalQty += (cart[flavors[i].name] || 0);
+      var totalPrice = totalQty * (appData.settings.price_per_pack || 25);
+      document.getElementById('sumQty').textContent = totalQty;
+      document.getElementById('sumPrice').textContent = totalPrice.toLocaleString();
+    }
+
+    function submitCustomerOrder() {
+      if (!isFriendWithOA || !lineProfile || !lineProfile.userId) {
+        return Swal.fire('กรุณาเพิ่มเพื่อน LINE ก่อน', 'โปรดกดเพิ่มเพื่อน LINE OA ข้าวเกรียบคุณเต้ก่อนสั่งซื้อครับ', 'warning');
+      }
+
+      var note = document.getElementById('custNote').value.trim();
+      var totalQty = 0;
+      var summaryHtml = '';
+      var orderItems = {};
+      var flavors = appData.flavors || [];
+
+      for (var i = 0; i < flavors.length; i++) {
+        var f = flavors[i];
+        var q = cart[f.name] || 0;
+        if (q > 0) {
+          totalQty += q;
+          orderItems[f.name] = q;
+          summaryHtml +=
+            '<div class="flex justify-between text-sm py-0.5">' +
+              '<span>' + escapeHtml(f.icon || '🍘') + ' รส' + escapeHtml(f.name) + '</span>' +
+              '<b>' + q + ' ซอง</b>' +
+            '</div>';
+        }
+      }
+
+      if (totalQty <= 0) {
+        return Swal.fire('ยังไม่ได้เลือกสินค้า', 'กรุณาเลือกจำนวนข้าวเกรียบอย่างน้อย 1 ซองครับ', 'warning');
+      }
+
+      var s = appData.settings || {};
+      if (s.auto_close_by_qty && s.remaining_packs !== null && totalQty > s.remaining_packs) {
+        return Swal.fire('จำนวนเกินโควต้าคงเหลือ', 'รอบนี้เหลือโควต้าอีกเพียง ' + s.remaining_packs + ' ซองครับ', 'warning');
+      }
+
+      var totalPrice = totalQty * (s.price_per_pack || 25);
+      Swal.fire({
+        title: 'ยืนยันคำสั่งซื้อ?',
+        html:
+          '<div class="text-left bg-amber-50 p-3 rounded-xl border border-amber-200 space-y-1">' +
+            '<div class="text-xs text-amber-800 font-semibold">รอบจัดส่ง: ' + formatThaiDate(s.delivery_date, true) + '</div>' +
+            '<div class="text-sm font-bold text-emerald-700">💬 ' + escapeHtml(lineProfile.displayName) + '</div>' +
+            '<hr class="my-1.5 border-amber-200">' +
+            summaryHtml +
+            '<hr class="my-1.5 border-amber-200">' +
+            '<div class="flex justify-between font-bold text-base text-emerald-700 pt-1">' +
+              '<span>รวม ' + totalQty + ' ซอง</span>' +
+              '<span>' + totalPrice.toLocaleString() + ' บาท</span>' +
+            '</div>' +
+          '</div>',
+        showCancelButton: true,
+        confirmButtonText: 'ยืนยันสั่งซื้อ',
+        cancelButtonText: 'แก้ไข',
+        confirmButtonColor: '#d97706'
+      }).then(function(result) {
+        if (!result.isConfirmed) return;
+        setLoading(true, 'กำลังบันทึกออร์เดอร์...');
+        callApi('submitOrder', {
+          lineUserId: lineProfile.userId,
+          lineDisplayName: lineProfile.displayName,
+          linePictureUrl: lineProfile.pictureUrl || '',
+          phone: '',
+          note: note,
+          items: orderItems
+        })
+          .then(function(res) {
+            setLoading(false);
+            if (res && res.success) {
+              cart = {};
+              document.getElementById('custNote').value = '';
+              var o = res.order;
+              Swal.fire({
+                icon: 'success',
+                title: 'สั่งพรีออร์เดอร์สำเร็จ!',
+                html:
+                  '<p class="text-sm text-gray-600">' +
+                    'เลขที่ออร์เดอร์: <b>' + escapeHtml(o.orderId) + '</b><br>' +
+                    'บัญชี LINE: <b class="text-emerald-700">' + escapeHtml(o.lineDisplayName) + '</b><br>' +
+                    'รอบส่ง: ' + formatThaiDate(o.deliveryDate, true) + '<br>' +
+                    'ยอดรวม: <b class="text-emerald-700">' + Number(o.totalPrice || 0).toLocaleString() + ' บาท</b>' +
+                  '</p>',
+                confirmButtonText: 'เรียบร้อย',
+                confirmButtonColor: '#059669'
+              }).then(function() {
+                loadInitialDataOnly();
+              });
+            } else {
+              Swal.fire('ไม่สามารถสั่งซื้อได้', (res && res.message) ? res.message : 'เกิดข้อผิดพลาด', 'error')
+                .then(function() { loadInitialDataOnly(); });
+            }
+          })
+          .catch(function(err) {
+            setLoading(false);
+            Swal.fire('ผิดพลาด', err && err.message ? err.message : String(err), 'error');
+          });
+      });
+    }
+
+    /* ==================== ฟังก์ชันฝั่งแอดมิน ==================== */
+
+    function handleAdminButton() {
+      if (isAdminMode) {
+        isAdminMode = false;
+        document.getElementById('adminView').classList.add('hidden');
+        document.getElementById('customerView').classList.remove('hidden');
+        document.getElementById('btnToggleAdmin').textContent = '🔒 แอดมิน';
+        loadInitialDataOnly();
+        return;
+      }
+
+      Swal.fire({
+        title: 'เข้าสู่ระบบแอดมิน',
+        input: 'password',
+        inputPlaceholder: 'กรอกรหัส PIN',
+        inputAttributes: { inputmode: 'numeric', autocomplete: 'off' },
+        showCancelButton: true,
+        confirmButtonText: 'เข้าสู่ระบบ',
+        cancelButtonText: 'ยกเลิก',
+        confirmButtonColor: '#d97706'
+      }).then(function(res) {
+        if (!res.isConfirmed || !res.value) return;
+        setLoading(true, 'กำลังตรวจสอบรหัสแอดมิน...');
+        callApi('verifyAdminPin', { pin: res.value })
+          .then(function(out) {
+            if (out && out.valid) {
+              adminPin = res.value;
+              isAdminMode = true;
+              document.getElementById('customerView').classList.add('hidden');
+              document.getElementById('bottomBar').classList.add('hidden');
+              document.getElementById('adminView').classList.remove('hidden');
+              document.getElementById('btnToggleAdmin').textContent = '🏠 หน้าร้าน';
+              loadAdminDashboard('');
+            } else {
+              setLoading(false);
+              Swal.fire('รหัสไม่ถูกต้อง', 'กรุณาลองใหม่อีกครั้ง', 'error');
+            }
+          })
+          .catch(function(err) {
+            setLoading(false);
+            Swal.fire('ผิดพลาด', err && err.message ? err.message : String(err), 'error');
+          });
+      });
+    }
+
+    function switchAdminTab(tab) {
+      var tabs = {
+        orders: { panel: 'adminTabOrders', btn: 'tabOrdersBtn' },
+        friends: { panel: 'adminTabFriends', btn: 'tabFriendsBtn' },
+        flavors: { panel: 'adminTabFlavors', btn: 'tabFlavorsBtn' },
+        settings: { panel: 'adminTabSettings', btn: 'tabSettingsBtn' }
+      };
+      var keys = Object.keys(tabs);
+      for (var i = 0; i < keys.length; i++) {
+        var k = keys[i];
+        var active = (k === tab);
+        document.getElementById(tabs[k].panel).classList.toggle('hidden', !active);
+        document.getElementById(tabs[k].btn).className = active
+          ? 'py-2 text-[11px] sm:text-xs font-semibold rounded-lg bg-white text-amber-800 shadow-sm transition'
+          : 'py-2 text-[11px] sm:text-xs font-semibold rounded-lg text-amber-700 transition';
+      }
+    }
+
+    function renderAdminFlavorToggles() {
+      var container = document.getElementById('adminFlavorToggleList');
+      container.innerHTML = '';
+      for (var i = 0; i < adminAllFlavors.length; i++) {
+        var f = adminAllFlavors[i];
+        var row = document.createElement('div');
+        row.className = 'py-2.5 flex items-center justify-between gap-2';
+        row.innerHTML =
+          '<div class="flex items-center gap-2.5">' +
+            '<span class="text-xl">' + escapeHtml(f.icon || '🍘') + '</span>' +
+            '<div>' +
+              '<div class="text-sm font-medium ' + (f.active ? 'text-gray-800' : 'text-gray-400') + '">รส' + escapeHtml(f.name) + '</div>' +
+              '<div class="text-[11px] ' + (f.active ? 'text-emerald-600' : 'text-gray-400') + '">' + (f.active ? '● เปิดขายอยู่' : '○ ปิดชั่วคราว') + '</div>' +
+            '</div>' +
+          '</div>' +
+          '<label class="relative inline-flex items-center cursor-pointer">' +
+            '<input type="checkbox" ' + (f.active ? 'checked' : '') + ' onchange="onToggleFlavor(' + i + ', this.checked)" class="sr-only peer">' +
+            '<div class="w-11 h-6 bg-gray-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:bg-emerald-500 after:content-[\'\'] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all"></div>' +
+          '</label>';
+        container.appendChild(row);
+      }
+      var activeCount = 0;
+      for (var j = 0; j < adminAllFlavors.length; j++) if (adminAllFlavors[j].active) activeCount++;
+      document.getElementById('activeFlavorCount').textContent = activeCount;
+      document.getElementById('totalFlavorCount').textContent = adminAllFlavors.length;
+    }
+
+    function onToggleFlavor(idx, checked) {
+      if (adminAllFlavors[idx]) {
+        adminAllFlavors[idx].active = checked;
+        renderAdminFlavorToggles();
+      }
+    }
+
+    function toggleAllFlavors(state) {
+      for (var i = 0; i < adminAllFlavors.length; i++) adminAllFlavors[i].active = state;
+      renderAdminFlavorToggles();
+    }
+
+    function saveFlavors() {
+      var statusMap = {};
+      for (var i = 0; i < adminAllFlavors.length; i++) statusMap[adminAllFlavors[i].name] = adminAllFlavors[i].active;
+      setLoading(true, 'กำลังบันทึกรสชาติ...');
+      callApi('saveFlavorStatuses', { pin: adminPin, flavorStatusMap: statusMap })
+        .then(function(res) {
+          setLoading(false);
+          Swal.fire(res.success ? 'บันทึกสำเร็จ' : 'ผิดพลาด', res.message, res.success ? 'success' : 'error');
+        })
+        .catch(function(err) {
+          setLoading(false);
+          Swal.fire('ผิดพลาด', err && err.message ? err.message : String(err), 'error');
+        });
+    }
+
+    function toggleAutoCloseInputs() {
+      var byTime = document.getElementById('setAutoCloseTime').checked;
+      var byQty = document.getElementById('setAutoCloseQty').checked;
+      document.getElementById('autoTimeFields').classList.toggle('opacity-40', !byTime);
+      document.getElementById('autoTimeFields').classList.toggle('pointer-events-none', !byTime);
+      document.getElementById('autoQtyFields').classList.toggle('opacity-40', !byQty);
+      document.getElementById('autoQtyFields').classList.toggle('pointer-events-none', !byQty);
+    }
+
+    function updateTargetPreview() {
+      var maxVal = parseInt(document.getElementById('setMaxPacks').value || 0, 10) || 0;
+      document.getElementById('adminCurrentPacksText').textContent = currentRoundPacksCache.toLocaleString();
+      document.getElementById('adminMaxPacksText').textContent = maxVal.toLocaleString();
+    }
+
+    function loadAdminDashboard(filterDate) {
+      setLoading(true, 'กำลังโหลดข้อมูลแอดมิน...');
+      callApi('getAdminDashboard', { pin: adminPin, filterDate: filterDate || '' })
+        .then(function(res) {
+          setLoading(false);
+          if (!res || !res.success) return Swal.fire('ผิดพลาด', (res && res.message) ? res.message : 'โหลดไม่สำเร็จ', 'error');
+
+          var st = res.settings || {};
+          currentRoundPacksCache = st.current_round_packs || 0;
+          adminAllFlavors = res.allFlavors || [];
+
+          var iconMap = {};
+          for (var i = 0; i < adminAllFlavors.length; i++) iconMap[adminAllFlavors[i].name] = adminAllFlavors[i].icon || '🍘';
+
+          renderAdminFlavorToggles();
+
+          // รายชื่อเพื่อนไลน์ลูกค้า
+          var friends = res.lineFriends || [];
+          document.getElementById('statFriendsCount').textContent = friends.length;
+          var friendsEl = document.getElementById('adminFriendsList');
+          friendsEl.innerHTML = '';
+          if (friends.length === 0) {
+            friendsEl.innerHTML = '<div class="text-center text-sm text-gray-400 py-8 bg-white rounded-2xl">ยังไม่มีรายชื่อเพื่อนไลน์ลูกค้า</div>';
+          } else {
+            for (var fIdx = 0; fIdx < friends.length; fIdx++) {
+              var fr = friends[fIdx];
+              var picHtml = fr.pictureUrl
+                ? '<img src="' + escapeHtml(fr.pictureUrl) + '" class="w-10 h-10 rounded-full object-cover border border-emerald-200 flex-shrink-0">'
+                : '<div class="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center text-lg flex-shrink-0">💬</div>';
+
+              friendsEl.innerHTML +=
+                '<div class="bg-white rounded-2xl p-3.5 shadow-sm border border-gray-100 flex items-center justify-between gap-2.5">' +
+                  '<div class="flex items-center gap-2.5 min-w-0">' +
+                    picHtml +
+                    '<div class="min-w-0">' +
+                      '<div class="text-sm font-bold text-emerald-700 truncate">' + escapeHtml(fr.lineInfo) + '</div>' +
+                      '<div class="text-[11px] text-gray-400 truncate">' + (fr.lineUserId ? 'UID: ' + escapeHtml(fr.lineUserId) : '') + '</div>' +
+                      '<div class="text-[11px] text-gray-400">เพิ่มเพื่อน: ' + escapeHtml(fr.createdAt) + '</div>' +
+                    '</div>' +
+                  '</div>' +
+                  '<div class="text-center bg-amber-50 px-2.5 py-1.5 rounded-xl whitespace-nowrap">' +
+                    '<div class="text-[10px] text-gray-500">สั่งแล้ว</div>' +
+                    '<div class="text-sm font-bold text-amber-800">' + fr.orderCount + ' ครั้ง</div>' +
+                  '</div>' +
+                '</div>';
+            }
+          }
+
+          document.getElementById('setDeliveryDate').value = st.delivery_date || '';
+          document.getElementById('setIsOpen').checked = Boolean(st.is_open);
+          document.getElementById('setPrice').value = st.price_per_pack || 25;
+          document.getElementById('setRoundNote').value = st.round_note || '';
+          document.getElementById('setLineOaId').value = st.line_oa_id || '';
+          document.getElementById('setAutoCloseTime').checked = Boolean(st.auto_close_by_time);
+          document.getElementById('setCloseDate').value = st.close_date || st.delivery_date || '';
+          document.getElementById('setCloseTime').value = st.close_time || '18:00';
+          document.getElementById('setAutoCloseQty').checked = Boolean(st.auto_close_by_qty);
+          document.getElementById('setMaxPacks').value = st.max_packs || 100;
+          document.getElementById('setNewPin').value = '';
+          toggleAutoCloseInputs();
+          updateTargetPreview();
+
+          var alertEl = document.getElementById('adminStatusAlert');
+          alertEl.classList.remove('hidden');
+          if (st.effective_open) {
+            alertEl.className = 'rounded-2xl p-3.5 text-xs font-medium border bg-emerald-50 border-emerald-200 text-emerald-800';
+            alertEl.textContent = '✅ สถานะหน้าร้านตอนนี้: เปิดรับพรีออร์เดอร์อยู่ตามปกติ';
+          } else {
+            alertEl.className = 'rounded-2xl p-3.5 text-xs font-medium border bg-red-50 border-red-200 text-red-700';
+            alertEl.textContent = '🔴 สถานะหน้าร้านตอนนี้: ปิดรับออร์เดอร์อยู่ (' + (st.close_title || 'ปิดชั่วคราว') + ')';
+          }
+
+          var selectEl = document.getElementById('adminDateFilter');
+          selectEl.innerHTML = '<option value="ALL">ทุกรอบจัดส่ง</option>';
+          var availDates = res.availableDates || [];
+          for (var dIdx = 0; dIdx < availDates.length; dIdx++) {
+            var d = availDates[dIdx];
+            var opt = document.createElement('option');
+            opt.value = d;
+            opt.textContent = formatThaiDate(d, true) + (d === st.delivery_date ? ' (รอบปัจจุบัน)' : '');
+            if (d === res.selectedDate) opt.selected = true;
+            selectEl.appendChild(opt);
+          }
+          if (res.selectedDate === 'ALL') selectEl.value = 'ALL';
+
+          document.getElementById('statOrders').textContent = res.summary.activeOrderCount;
+          document.getElementById('statPacks').textContent = res.summary.totalPacks;
+          document.getElementById('statRevenue').textContent = Number(res.summary.totalRevenue || 0).toLocaleString();
+
+          var grid = document.getElementById('flavorSummaryGrid');
+          grid.innerHTML = '';
+          var summaryMap = res.summary.flavorSummary || {};
+          var sumKeys = Object.keys(summaryMap);
+          var orderedFlavors = [];
+          for (var sk = 0; sk < sumKeys.length; sk++) if (summaryMap[sumKeys[sk]] > 0) orderedFlavors.push(sumKeys[sk]);
+
+          if (orderedFlavors.length === 0) {
+            grid.innerHTML = '<div class="col-span-2 text-center text-gray-400 py-2">ยังไม่มียอดสั่งซื้อในรอบนี้</div>';
+          } else {
+            for (var ofIdx = 0; ofIdx < orderedFlavors.length; ofIdx++) {
+              var fName = orderedFlavors[ofIdx];
+              grid.innerHTML +=
+                '<div class="flex items-center justify-between px-3 py-1.5 rounded-lg bg-amber-50 text-amber-900 font-semibold">' +
+                  '<span class="truncate pr-1">' + escapeHtml(iconMap[fName] || '🍘') + ' รส' + escapeHtml(fName) + '</span>' +
+                  '<span class="whitespace-nowrap">' + summaryMap[fName] + ' ซอง</span>' +
+                '</div>';
+            }
+          }
+
+          var listEl = document.getElementById('adminOrderList');
+          listEl.innerHTML = '';
+          var orders = res.orders || [];
+          if (orders.length === 0) {
+            listEl.innerHTML = '<div class="text-center text-sm text-gray-400 py-8 bg-white rounded-2xl">ยังไม่มีคำสั่งซื้อในรอบนี้</div>';
+            return;
+          }
+
+          var statusOptions = ['รอจัดส่ง', 'ชำระเงินแล้ว', 'จัดส่งแล้ว', 'ยกเลิก'];
+          var statusColors = {
+            'รอจัดส่ง': 'bg-amber-100 text-amber-800',
+            'ชำระเงินแล้ว': 'bg-blue-100 text-blue-800',
+            'จัดส่งแล้ว': 'bg-emerald-100 text-emerald-800',
+            'ยกเลิก': 'bg-red-100 text-red-700'
+          };
+
+          for (var oIdx = 0; oIdx < orders.length; oIdx++) {
+            var o = orders[oIdx];
+            var itemsObj = o.items || {};
+            var itemKeys = Object.keys(itemsObj);
+            var itemsText = '';
+            for (var ik = 0; ik < itemKeys.length; ik++) {
+              var kName = itemKeys[ik];
+              if (itemsObj[kName] > 0) {
+                itemsText +=
+                  '<span class="inline-block bg-amber-50 text-amber-900 px-2 py-0.5 rounded-md text-xs mr-1 mb-1">' +
+                    escapeHtml(iconMap[kName] || '🍘') + ' รส' + escapeHtml(kName) + ' ×' + itemsObj[kName] +
+                  '</span>';
+              }
+            }
+
+            var optionsHtml = '';
+            for (var so = 0; so < statusOptions.length; so++) {
+              var stOpt = statusOptions[so];
+              optionsHtml += '<option value="' + stOpt + '"' + (o.status === stOpt ? ' selected' : '') + '>' + stOpt + '</option>';
+            }
+
+            var safeOrderId = escapeHtml(o.orderId);
+            listEl.innerHTML +=
+              '<div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 ' + (o.status === 'ยกเลิก' ? 'opacity-60' : '') + '">' +
+                '<div class="flex items-start justify-between gap-2">' +
+                  '<div>' +
+                    '<div class="text-xs text-gray-400">' + safeOrderId + ' • ส่ง ' + formatThaiDate(o.deliveryDate, true) + '</div>' +
+                    '<div class="font-bold text-emerald-700 text-base">💬 ' + escapeHtml(o.lineInfo || o.customerName) + '</div>' +
+                    (o.note ? '<div class="text-xs text-gray-500">📝 ' + escapeHtml(o.note) + '</div>' : '') +
+                  '</div>' +
+                  '<select onchange="changeOrderStatus(\'' + safeOrderId + '\', this.value)" class="text-xs font-semibold px-2 py-1 rounded-lg border-0 outline-none ' + (statusColors[o.status] || 'bg-gray-100') + '">' +
+                    optionsHtml +
+                  '</select>' +
+                '</div>' +
+                '<div class="mt-2.5 flex flex-wrap">' + itemsText + '</div>' +
+                '<div class="mt-2 pt-2 border-t border-gray-100 flex justify-between text-xs font-semibold">' +
+                  '<span class="text-gray-500">รวม ' + o.totalQty + ' ซอง</span>' +
+                  '<span class="text-emerald-700 text-sm">' + Number(o.totalPrice || 0).toLocaleString() + ' บาท</span>' +
+                '</div>' +
+              '</div>';
+          }
+        })
+        .catch(function(err) {
+          setLoading(false);
+          Swal.fire('ผิดพลาด', err && err.message ? err.message : String(err), 'error');
+        });
+    }
+
+    function saveSettings() {
+      var payload = {
+        delivery_date: document.getElementById('setDeliveryDate').value,
+        is_open: document.getElementById('setIsOpen').checked,
+        price_per_pack: document.getElementById('setPrice').value,
+        round_note: document.getElementById('setRoundNote').value,
+        line_oa_id: document.getElementById('setLineOaId').value,
+        auto_close_by_time: document.getElementById('setAutoCloseTime').checked,
+        close_date: document.getElementById('setCloseDate').value,
+        close_time: document.getElementById('setCloseTime').value,
+        auto_close_by_qty: document.getElementById('setAutoCloseQty').checked,
+        max_packs: document.getElementById('setMaxPacks').value,
+        new_pin: document.getElementById('setNewPin').value
+      };
+
+      if (!payload.delivery_date) return Swal.fire('กรุณาเลือกวันส่ง', 'โปรดระบุวันที่จัดส่งสินค้าครับ', 'warning');
+
+      setLoading(true, 'กำลังบันทึกการตั้งค่า...');
+      callApi('saveAdminSettings', { pin: adminPin, newSettings: payload })
+        .then(function(res) {
+          setLoading(false);
+          if (res && res.success) {
+            if (payload.new_pin && payload.new_pin.trim().length >= 4) adminPin = payload.new_pin.trim();
+            Swal.fire('สำเร็จ', res.message, 'success');
+            loadAdminDashboard(payload.delivery_date);
+          } else {
+            Swal.fire('ผิดพลาด', (res && res.message) ? res.message : 'บันทึกไม่สำเร็จ', 'error');
+          }
+        })
+        .catch(function(err) {
+          setLoading(false);
+          Swal.fire('ผิดพลาด', err && err.message ? err.message : String(err), 'error');
+        });
+    }
+
+    function changeOrderStatus(orderId, newStatus) {
+      setLoading(true, 'กำลังอัปเดตสถานะ...');
+      callApi('updateOrderStatus', { pin: adminPin, orderId: orderId, newStatus: newStatus })
+        .then(function(res) {
+          if (res && res.success) {
+            loadAdminDashboard(document.getElementById('adminDateFilter').value);
+          } else {
+            setLoading(false);
+            Swal.fire('ผิดพลาด', (res && res.message) ? res.message : 'อัปเดตไม่สำเร็จ', 'error');
+          }
+        })
+        .catch(function(err) {
+          setLoading(false);
+          Swal.fire('ผิดพลาด', err && err.message ? err.message : String(err), 'error');
+        });
+    }
+
+    function sendSummaryLine() {
+      var targetDate = document.getElementById('adminDateFilter').value;
+      setLoading(true, 'กำลังส่งสรุปเข้า LINE...');
+      callApi('sendProductionSummaryToLine', { pin: adminPin, targetDate: targetDate })
+        .then(function(res) {
+          setLoading(false);
+          Swal.fire(res.success ? 'ส่งสำเร็จ' : 'ส่งไม่สำเร็จ', res.message, res.success ? 'success' : 'error');
+        })
+        .catch(function(err) {
+          setLoading(false);
+          Swal.fire('ผิดพลาด', err && err.message ? err.message : String(err), 'error');
+        });
+    }
+  </script>
+</body>
+</html>
