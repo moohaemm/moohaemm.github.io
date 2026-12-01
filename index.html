@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-  <title>พรีออร์เดอร์ ข้าวเกรียบคุณเต้</title>
+  <title>ข้าวเกรียบคุณเต้</title>
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -104,10 +104,11 @@
       </div>
 
       <div class="bg-white rounded-2xl p-4 shadow-sm border border-amber-100">
-        <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center justify-between mb-2">
           <h2 class="font-semibold text-sm text-amber-900">🛒 เลือกรสชาติที่มีจำหน่ายรอบนี้</h2>
           <span id="priceTag" class="text-xs bg-amber-100 text-amber-800 font-semibold px-2.5 py-1 rounded-lg">ซองละ 25 ฿</span>
         </div>
+        <p class="text-[11px] text-gray-400 mb-2">รสที่ระบุสต๊อกไว้จะแสดงยอดคงเหลือ เช่น เหลือ 2/15 ซอง • รสที่ไม่ระบุสต๊อกจะสั่งได้ไม่จำกัด (ไม่เกินยอดรวมรอบ)</p>
         <div id="flavorList" class="divide-y divide-gray-100"></div>
       </div>
 
@@ -136,7 +137,7 @@
     <div class="grid grid-cols-4 bg-amber-100 p-1 rounded-xl gap-1">
       <button id="tabOrdersBtn" onclick="switchAdminTab('orders')" class="py-2 text-[11px] sm:text-xs font-semibold rounded-lg bg-white text-amber-800 shadow-sm transition">📋 ออร์เดอร์</button>
       <button id="tabFriendsBtn" onclick="switchAdminTab('friends')" class="py-2 text-[11px] sm:text-xs font-semibold rounded-lg text-amber-700 transition">👥 ลูกค้าไลน์</button>
-      <button id="tabFlavorsBtn" onclick="switchAdminTab('flavors')" class="py-2 text-[11px] sm:text-xs font-semibold rounded-lg text-amber-700 transition">🍘 รสชาติ</button>
+      <button id="tabFlavorsBtn" onclick="switchAdminTab('flavors')" class="py-2 text-[11px] sm:text-xs font-semibold rounded-lg text-amber-700 transition">🍘 รสชาติ/สต๊อก</button>
       <button id="tabSettingsBtn" onclick="switchAdminTab('settings')" class="py-2 text-[11px] sm:text-xs font-semibold rounded-lg text-amber-700 transition">⚙️ ตั้งค่า</button>
     </div>
 
@@ -186,12 +187,12 @@
       <div id="adminFriendsList" class="space-y-2.5"></div>
     </div>
 
-    <!-- แท็บ 3: รสชาติ -->
+    <!-- แท็บ 3: รสชาติ & จำนวนสต๊อกรายรส -->
     <div id="adminTabFlavors" class="hidden space-y-4">
       <div class="bg-white rounded-2xl p-4 shadow-sm border border-amber-100 space-y-3">
         <div class="flex items-center justify-between gap-2">
           <div>
-            <h2 class="font-semibold text-base text-amber-900">🍘 จัดการรสชาติที่เปิดขาย</h2>
+            <h2 class="font-semibold text-base text-amber-900">🍘 จัดการรสชาติ & สต๊อกสินค้า</h2>
             <p class="text-xs text-gray-500">เปิดขายอยู่ <span id="activeFlavorCount" class="font-bold text-emerald-600">0</span> / <span id="totalFlavorCount">0</span> รสชาติ</p>
           </div>
           <div class="flex gap-1.5">
@@ -199,8 +200,13 @@
             <button type="button" onclick="toggleAllFlavors(false)" class="text-xs bg-gray-100 text-gray-600 border border-gray-200 px-2.5 py-1.5 rounded-lg font-medium">ปิดทั้งหมด</button>
           </div>
         </div>
+
+        <div class="bg-amber-50/80 border border-amber-200/70 rounded-xl px-3 py-2 text-[11px] text-amber-900">
+          💡 <b>สต๊อก (ซอง):</b> ใส่ <b>0</b> หรือเว้นว่าง = สั่งได้ไม่จำกัด (แต่ไม่เกิน max_packs) • ใส่ตัวเลข เช่น <b>15</b> = จำกัดสต๊อก 15 ซองและแสดงยอดคงเหลือ <b>เหลือ X/15</b> ที่หน้าแรก
+        </div>
+
         <div id="adminFlavorToggleList" class="divide-y divide-gray-100 max-h-[55vh] overflow-y-auto pr-1"></div>
-        <button onclick="saveFlavors()" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-semibold py-3 rounded-xl shadow transition">💾 บันทึกสถานะรสชาติ</button>
+        <button onclick="saveFlavors()" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-semibold py-3 rounded-xl shadow transition">💾 บันทึกสถานะและสต๊อกรสชาติ</button>
       </div>
     </div>
 
@@ -229,7 +235,7 @@
         <div class="rounded-2xl border border-amber-200 bg-orange-50/40 p-4 space-y-4">
           <div>
             <h3 class="text-sm font-bold text-amber-900">🎯 ระบบปิดรับออร์เดอร์อัตโนมัติ</h3>
-            <p class="text-[11px] text-gray-500">เปิดใช้งานตามวัน-เวลา และ/หรือ จำนวนซองได้พร้อมกัน</p>
+            <p class="text-[11px] text-gray-500">เปิดใช้งานตามวัน-เวลา และ/หรือ จำนวนซองรวม (max_packs) ได้พร้อมกัน</p>
           </div>
 
           <div class="space-y-2.5 bg-white p-3 rounded-xl border border-amber-100">
@@ -252,16 +258,16 @@
           <div class="space-y-2.5 bg-white p-3 rounded-xl border border-amber-100">
             <label class="flex items-center gap-2.5 cursor-pointer">
               <input type="checkbox" id="setAutoCloseQty" onchange="toggleAutoCloseInputs()" class="w-5 h-5 accent-amber-600 rounded">
-              <span class="text-sm font-semibold text-gray-800">ปิดรับอัตโนมัติเมื่อครบจำนวนซอง</span>
+              <span class="text-sm font-semibold text-gray-800">ปิดรับอัตโนมัติเมื่อครบจำนวนซองรวม (max_packs)</span>
             </label>
             <div id="autoQtyFields" class="space-y-2 pt-1">
               <div class="flex items-center gap-2">
-                <span class="text-xs font-medium text-gray-600 whitespace-nowrap">เป้าหมาย:</span>
+                <span class="text-xs font-medium text-gray-600 whitespace-nowrap">ยอดรวมสูงสุด (max_packs):</span>
                 <input type="number" id="setMaxPacks" min="1" oninput="updateTargetPreview()" class="flex-1 px-3 py-2 rounded-lg border border-gray-300 text-right font-bold text-amber-800 outline-none">
                 <span class="text-xs text-gray-600">ซอง</span>
               </div>
               <div class="inline-flex items-center gap-1.5 bg-amber-100 text-amber-900 text-xs font-semibold px-3 py-1 rounded-full">
-                <span>ปัจจุบัน :</span>
+                <span>จองแล้ว :</span>
                 <span id="adminCurrentPacksText">0</span>
                 <span>/</span>
                 <span id="adminMaxPacksText">100</span>
@@ -581,6 +587,18 @@
         });
     }
 
+    /* คืนจำนวนสูงสุดที่รสนั้นสั่งได้จริง (รวมสต๊อกรายรสและเพดาน max_packs) */
+    function getFlavorMaxAllowed(flavorObj) {
+      if (!flavorObj) return 999999;
+      if (flavorObj.effectiveRemaining !== null && flavorObj.effectiveRemaining !== undefined) {
+        return Math.max(0, parseInt(flavorObj.effectiveRemaining, 10) || 0);
+      }
+      if (flavorObj.stock > 0 && flavorObj.remaining !== null && flavorObj.remaining !== undefined) {
+        return Math.max(0, parseInt(flavorObj.remaining, 10) || 0);
+      }
+      return 999999;
+    }
+
     function renderCustomerView() {
       var s = appData.settings || {};
       var activeFlavors = appData.flavors || [];
@@ -598,11 +616,18 @@
       var timeLimitInfo = document.getElementById('timeLimitInfo');
       var qtyLimitInfo = document.getElementById('qtyLimitInfo');
 
-      var activeSet = {};
-      for (var a = 0; a < activeFlavors.length; a++) activeSet[activeFlavors[a].name] = true;
+      var flavorMap = {};
+      for (var a = 0; a < activeFlavors.length; a++) flavorMap[activeFlavors[a].name] = activeFlavors[a];
+
       var cartKeys = Object.keys(cart);
       for (var c = 0; c < cartKeys.length; c++) {
-        if (!activeSet[cartKeys[c]]) delete cart[cartKeys[c]];
+        var kName = cartKeys[c];
+        if (!flavorMap[kName]) {
+          delete cart[kName];
+        } else {
+          var maxAllow = getFlavorMaxAllowed(flavorMap[kName]);
+          if (cart[kName] > maxAllow) cart[kName] = maxAllow;
+        }
       }
 
       if (s.is_open && activeFlavors.length > 0) {
@@ -623,11 +648,14 @@
         if (s.auto_close_by_qty && s.max_packs > 0) {
           hasBadge = true;
           qtyLimitInfo.classList.remove('hidden');
-          var pct = Math.min(100, Math.round((s.current_packs / s.max_packs) * 100));
+          var bookedNow = Number(s.current_packs || 0);
+          var maxNow = Number(s.max_packs || 0);
+          var remNow = Math.max(0, maxNow - bookedNow);
+          var pct = Math.min(100, Math.round((bookedNow / maxNow) * 100));
           document.getElementById('qtyLimitText').textContent =
-            '📦 ยอดจองแล้ว ' + Number(s.current_packs || 0).toLocaleString() + ' / ' + Number(s.max_packs || 0).toLocaleString() + ' ซอง';
+            '📦 จองแล้ว ' + bookedNow.toLocaleString() + '/' + maxNow.toLocaleString() + ' ซอง';
           document.getElementById('qtyRemainingText').textContent =
-            'เหลืออีก ' + Number(s.remaining_packs || 0).toLocaleString() + ' ซอง';
+            'คงเหลือ ' + remNow.toLocaleString() + '/' + maxNow.toLocaleString() + ' ซอง';
           document.getElementById('qtyProgressBar').style.width = pct + '%';
         } else {
           qtyLimitInfo.classList.add('hidden');
@@ -676,17 +704,29 @@
       for (var i = 0; i < activeFlavors.length; i++) {
         var f = activeFlavors[i];
         if (cart[f.name] === undefined) cart[f.name] = 0;
+
+        var stockBadgeHtml = '';
+        if (f.stock > 0) {
+          var remStock = Math.max(0, f.remaining !== null && f.remaining !== undefined ? f.remaining : (f.stock - (f.booked || 0)));
+          var badgeCls = remStock > 0
+            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+            : 'bg-red-50 text-red-600 border border-red-200';
+          stockBadgeHtml = '<span class="inline-block mt-0.5 text-[11px] font-semibold px-2 py-0.5 rounded-full ' + badgeCls + '">เหลือ ' + remStock + '/' + f.stock + ' ซอง</span>';
+        } else {
+          stockBadgeHtml = '<span class="inline-block mt-0.5 text-[11px] text-gray-400">' + (s.price_per_pack || 25) + ' บาท / ซอง • ไม่จำกัดสต๊อก</span>';
+        }
+
         var row = document.createElement('div');
         row.className = 'py-3 flex items-center justify-between gap-2';
         row.innerHTML =
-          '<div class="flex items-center gap-2.5">' +
-            '<span class="text-2xl">' + escapeHtml(f.icon || '🍘') + '</span>' +
-            '<div>' +
-              '<div class="font-medium text-gray-800 text-sm">รส' + escapeHtml(f.name) + '</div>' +
-              '<div class="text-xs text-gray-400">' + (s.price_per_pack || 25) + ' บาท / ซอง</div>' +
+          '<div class="flex items-center gap-2.5 min-w-0">' +
+            '<span class="text-2xl flex-shrink-0">' + escapeHtml(f.icon || '🍘') + '</span>' +
+            '<div class="min-w-0">' +
+              '<div class="font-medium text-gray-800 text-sm truncate">รส' + escapeHtml(f.name) + '</div>' +
+              '<div>' + stockBadgeHtml + '</div>' +
             '</div>' +
           '</div>' +
-          '<div class="flex items-center gap-2">' +
+          '<div class="flex items-center gap-2 flex-shrink-0">' +
             '<button type="button" onclick="changeQty(' + i + ', -1)" class="w-9 h-9 rounded-full bg-gray-100 hover:bg-gray-200 active:scale-90 font-bold text-lg text-gray-700 flex items-center justify-center">−</button>' +
             '<input type="number" id="qty_' + i + '" value="' + cart[f.name] + '" min="0" onchange="setQty(' + i + ', this.value)" class="w-12 text-center font-bold text-gray-800 bg-transparent outline-none">' +
             '<button type="button" onclick="changeQty(' + i + ', 1)" class="w-9 h-9 rounded-full bg-amber-100 hover:bg-amber-200 active:scale-90 font-bold text-lg text-amber-800 flex items-center justify-center">+</button>' +
@@ -700,6 +740,21 @@
       var f = appData.flavors[idx];
       if (!f) return;
       var nextVal = Math.max(0, (cart[f.name] || 0) + delta);
+      if (delta > 0 && f.stock > 0 && nextVal > f.remaining) {
+        return showAlertBox({ icon: 'warning', title: 'สต๊อกไม่พอ', text: 'รส' + f.name + ' เหลือเพียง ' + f.remaining + '/' + f.stock + ' ซองครับ' });
+      }
+      var s = appData.settings || {};
+      if (delta > 0 && s.auto_close_by_qty && s.remaining_packs !== null) {
+        var currentCartTotal = 0;
+        var flavors = appData.flavors || [];
+        for (var i = 0; i < flavors.length; i++) {
+          currentCartTotal += (flavors[i].name === f.name ? nextVal : (cart[flavors[i].name] || 0));
+        }
+        if (currentCartTotal > s.remaining_packs) {
+          return showAlertBox({ icon: 'warning', title: 'เกินยอดรวมรอบนี้', text: 'รอบนี้เหลืออีก ' + s.remaining_packs + '/' + s.max_packs + ' ซองครับ' });
+        }
+      }
+
       cart[f.name] = nextVal;
       var inputEl = document.getElementById('qty_' + idx);
       if (inputEl) inputEl.value = nextVal;
@@ -710,6 +765,10 @@
       var f = appData.flavors[idx];
       if (!f) return;
       var num = Math.max(0, parseInt(val, 10) || 0);
+      if (f.stock > 0 && num > f.remaining) {
+        num = f.remaining;
+        showAlertBox({ icon: 'warning', title: 'ปรับยอดตามสต๊อกคงเหลือ', text: 'รส' + f.name + ' เหลือเพียง ' + f.remaining + '/' + f.stock + ' ซองครับ' });
+      }
       cart[f.name] = num;
       var inputEl = document.getElementById('qty_' + idx);
       if (inputEl) inputEl.value = num;
@@ -740,6 +799,13 @@
         var f = flavors[i];
         var q = cart[f.name] || 0;
         if (q > 0) {
+          if (f.stock > 0 && q > f.remaining) {
+            return showAlertBox({
+              icon: 'warning',
+              title: 'จำนวนเกินสต๊อกคงเหลือ',
+              text: 'รส' + f.name + ' เหลือเพียง ' + f.remaining + '/' + f.stock + ' ซองครับ'
+            });
+          }
           totalQty += q;
           orderItems[f.name] = q;
           summaryHtml +=
@@ -756,7 +822,11 @@
 
       var s = appData.settings || {};
       if (s.auto_close_by_qty && s.remaining_packs !== null && totalQty > s.remaining_packs) {
-        return showAlertBox({ icon: 'warning', title: 'จำนวนเกินโควต้าคงเหลือ', text: 'รอบนี้เหลือโควต้าอีกเพียง ' + s.remaining_packs + ' ซองครับ' });
+        return showAlertBox({
+          icon: 'warning',
+          title: 'จำนวนเกินโควต้าคงเหลือ',
+          text: 'รอบนี้เหลืออีกเพียง ' + s.remaining_packs + '/' + s.max_packs + ' ซองครับ'
+        });
       }
 
       var totalPrice = totalQty * (s.price_per_pack || 25);
@@ -910,20 +980,32 @@
       container.innerHTML = '';
       for (var i = 0; i < adminAllFlavors.length; i++) {
         var f = adminAllFlavors[i];
+        var stockVal = parseInt(f.stock || 0, 10) || 0;
+        var bookedVal = parseInt(f.booked || 0, 10) || 0;
+        var stockHint = stockVal > 0
+          ? 'จองแล้ว ' + bookedVal + '/' + stockVal + ' (เหลือ ' + Math.max(0, stockVal - bookedVal) + ')'
+          : 'ไม่จำกัดสต๊อกรายรส (0 = ไม่จำกัด)';
+
         var row = document.createElement('div');
         row.className = 'py-2.5 flex items-center justify-between gap-2';
         row.innerHTML =
-          '<div class="flex items-center gap-2.5">' +
-            '<span class="text-xl">' + escapeHtml(f.icon || '🍘') + '</span>' +
-            '<div>' +
-              '<div class="text-sm font-medium ' + (f.active ? 'text-gray-800' : 'text-gray-400') + '">รส' + escapeHtml(f.name) + '</div>' +
-              '<div class="text-[11px] ' + (f.active ? 'text-emerald-600' : 'text-gray-400') + '">' + (f.active ? '● เปิดขายอยู่' : '○ ปิดชั่วคราว') + '</div>' +
+          '<div class="flex items-center gap-2 min-w-0 flex-1">' +
+            '<span class="text-xl flex-shrink-0">' + escapeHtml(f.icon || '🍘') + '</span>' +
+            '<div class="min-w-0">' +
+              '<div class="text-sm font-medium truncate ' + (f.active ? 'text-gray-800' : 'text-gray-400') + '">รส' + escapeHtml(f.name) + '</div>' +
+              '<div class="text-[10px] text-gray-400 truncate">' + escapeHtml(stockHint) + '</div>' +
             '</div>' +
           '</div>' +
-          '<label class="relative inline-flex items-center cursor-pointer">' +
-            '<input type="checkbox" ' + (f.active ? 'checked' : '') + ' onchange="onToggleFlavor(' + i + ', this.checked)" class="sr-only peer">' +
-            '<div class="w-11 h-6 bg-gray-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:bg-emerald-500 after:content-[\'\'] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all"></div>' +
-          '</label>';
+          '<div class="flex items-center gap-2 flex-shrink-0">' +
+            '<div class="flex items-center gap-1">' +
+              '<input type="number" min="0" value="' + stockVal + '" onchange="onChangeFlavorStock(' + i + ', this.value)" title="จำนวนสต๊อก (0 = ไม่จำกัด)" class="w-16 px-2 py-1 text-right text-xs font-bold rounded-lg border border-gray-300 focus:border-amber-500 outline-none">' +
+              '<span class="text-[11px] text-gray-500">ซอง</span>' +
+            '</div>' +
+            '<label class="relative inline-flex items-center cursor-pointer">' +
+              '<input type="checkbox" ' + (f.active ? 'checked' : '') + ' onchange="onToggleFlavor(' + i + ', this.checked)" class="sr-only peer">' +
+              '<div class="w-11 h-6 bg-gray-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:bg-emerald-500 after:content-[\'\'] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all"></div>' +
+            '</label>' +
+          '</div>';
         container.appendChild(row);
       }
       var activeCount = 0;
@@ -939,6 +1021,13 @@
       }
     }
 
+    function onChangeFlavorStock(idx, val) {
+      if (adminAllFlavors[idx]) {
+        var n = parseInt(val, 10);
+        adminAllFlavors[idx].stock = (isNaN(n) || n < 0) ? 0 : n;
+      }
+    }
+
     function toggleAllFlavors(state) {
       for (var i = 0; i < adminAllFlavors.length; i++) adminAllFlavors[i].active = state;
       renderAdminFlavorToggles();
@@ -946,9 +1035,13 @@
 
     function saveFlavors() {
       var statusMap = {};
-      for (var i = 0; i < adminAllFlavors.length; i++) statusMap[adminAllFlavors[i].name] = adminAllFlavors[i].active;
-      setLoading(true, 'กำลังบันทึกรสชาติ...');
-      callApi('saveFlavorStatuses', { pin: adminPin, flavorStatusMap: statusMap })
+      var stockMap = {};
+      for (var i = 0; i < adminAllFlavors.length; i++) {
+        statusMap[adminAllFlavors[i].name] = adminAllFlavors[i].active;
+        stockMap[adminAllFlavors[i].name] = parseInt(adminAllFlavors[i].stock || 0, 10) || 0;
+      }
+      setLoading(true, 'กำลังบันทึกรสชาติและสต๊อก...');
+      callApi('saveFlavorStatuses', { pin: adminPin, flavorStatusMap: statusMap, flavorStockMap: stockMap })
         .then(function(res) {
           setLoading(false);
           showAlertBox({ icon: res.success ? 'success' : 'error', title: res.success ? 'บันทึกสำเร็จ' : 'ผิดพลาด', text: res.message });
