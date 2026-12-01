@@ -7,8 +7,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-  <!-- QR Code Generator (สร้าง QR พร้อมเพย์ตรงในเครื่อง) -->
+  <!-- QR Code Generator + Chart.js -->
   <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <!-- LINE LIFF SDK v2 -->
   <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <style>
@@ -172,14 +173,12 @@
       </div>
 
       <div class="p-4 overflow-y-auto space-y-3.5 flex-1">
-        <!-- ยอดโอน -->
         <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-center">
           <div class="text-xs text-emerald-700">ยอดที่ต้องชำระ</div>
           <div class="text-2xl font-bold text-emerald-700"><span id="payModalAmount">0</span> บาท</div>
           <div id="payModalAccountName" class="text-xs text-gray-600 mt-0.5">-</div>
         </div>
 
-        <!-- กล่อง QR Code -->
         <div id="qrBoxContainer" class="text-center space-y-2">
           <div class="inline-block bg-white p-3 rounded-2xl border-2 border-blue-100 shadow-sm">
             <div class="text-[11px] font-bold text-blue-900 mb-1.5 tracking-wide">Thai QR Payment • PromptPay</div>
@@ -188,12 +187,10 @@
           <p class="text-[11px] text-gray-500">แตะค้างที่รูป QR เพื่อบันทึก หรือแคปหน้าจอไปสแกนในแอปธนาคารได้เลย</p>
         </div>
 
-        <!-- กรณีแอดมินยังไม่ใส่เบอร์พร้อมเพย์ -->
         <div id="noPromptPayNotice" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-800 text-center">
           ทางร้านยังไม่ได้ตั้งค่าหมายเลขพร้อมเพย์ กรุณาโอนตามเลขบัญชีด้านล่างหรือสอบถามทางแชท LINE ครับ
         </div>
 
-        <!-- ข้อมูลเลขบัญชีสำหรับคัดลอก -->
         <div class="bg-gray-50 border border-gray-200 rounded-xl p-3 space-y-1.5 text-xs">
           <div id="payPromptPayRow" class="flex items-center justify-between gap-2">
             <span class="text-gray-500">พร้อมเพย์: <b id="payPromptPayNumber" class="text-gray-800">-</b></span>
@@ -204,7 +201,6 @@
           </div>
         </div>
 
-        <!-- อัปโหลดสลิป -->
         <div class="border-2 border-dashed border-emerald-300 rounded-xl p-3.5 bg-emerald-50/40 space-y-2.5">
           <label class="block text-xs font-bold text-emerald-800">📎 แนบสลิปโอนเงิน</label>
           <input type="file" id="slipFileInput" accept="image/*" onchange="onSelectSlipFile(this)" class="block w-full text-xs text-gray-600 file:mr-2.5 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-600 file:text-white hover:file:bg-emerald-700">
@@ -237,11 +233,12 @@
 
   <!-- ==================== หน้าจัดการสำหรับแอดมิน ==================== -->
   <section id="adminView" class="hidden max-w-lg mx-auto px-4 pt-4 pb-10 space-y-4">
-    <div class="grid grid-cols-4 bg-amber-100 p-1 rounded-xl gap-1">
-      <button id="tabOrdersBtn" onclick="switchAdminTab('orders')" class="py-2 text-[11px] sm:text-xs font-semibold rounded-lg bg-white text-amber-800 shadow-sm transition">📋 ออร์เดอร์</button>
-      <button id="tabFriendsBtn" onclick="switchAdminTab('friends')" class="py-2 text-[11px] sm:text-xs font-semibold rounded-lg text-amber-700 transition">👥 ลูกค้าไลน์</button>
-      <button id="tabFlavorsBtn" onclick="switchAdminTab('flavors')" class="py-2 text-[11px] sm:text-xs font-semibold rounded-lg text-amber-700 transition">🍘 รสชาติ/สต๊อก</button>
-      <button id="tabSettingsBtn" onclick="switchAdminTab('settings')" class="py-2 text-[11px] sm:text-xs font-semibold rounded-lg text-amber-700 transition">⚙️ ตั้งค่า</button>
+    <div class="grid grid-cols-5 bg-amber-100 p-1 rounded-xl gap-1">
+      <button id="tabOrdersBtn" onclick="switchAdminTab('orders')" class="py-2 text-[10px] sm:text-xs font-semibold rounded-lg bg-white text-amber-800 shadow-sm transition">📋 ออร์เดอร์</button>
+      <button id="tabReportsBtn" onclick="switchAdminTab('reports')" class="py-2 text-[10px] sm:text-xs font-semibold rounded-lg text-amber-700 transition">📊 สรุปยอด</button>
+      <button id="tabFriendsBtn" onclick="switchAdminTab('friends')" class="py-2 text-[10px] sm:text-xs font-semibold rounded-lg text-amber-700 transition">👥 ไลน์</button>
+      <button id="tabFlavorsBtn" onclick="switchAdminTab('flavors')" class="py-2 text-[10px] sm:text-xs font-semibold rounded-lg text-amber-700 transition">🍘 สต๊อก</button>
+      <button id="tabSettingsBtn" onclick="switchAdminTab('settings')" class="py-2 text-[10px] sm:text-xs font-semibold rounded-lg text-amber-700 transition">⚙️ ตั้งค่า</button>
     </div>
 
     <!-- แท็บ 1: ออร์เดอร์ -->
@@ -276,7 +273,103 @@
       <div id="adminOrderList" class="space-y-3"></div>
     </div>
 
-    <!-- แท็บ 2: ลูกค้าไลน์ -->
+    <!-- แท็บ 2: รายงานสรุปยอด (รายวัน / รายสัปดาห์ / แยกรส / ลูกค้า VIP) -->
+    <div id="adminTabReports" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-amber-100 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="font-bold text-sm text-amber-900">📊 สรุปยอดขาย & ลูกค้า VIP</h2>
+          <button type="button" onclick="sendReportToLine()" class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded-lg font-medium transition">📤 ส่งเข้า LINE</button>
+        </div>
+
+        <div class="grid grid-cols-4 gap-1 bg-amber-50 p-1 rounded-xl border border-amber-100">
+          <button type="button" id="repPeriod_daily" onclick="setReportPeriod('daily')" class="py-1.5 text-xs font-semibold rounded-lg bg-amber-600 text-white shadow-sm transition">รายวัน</button>
+          <button type="button" id="repPeriod_weekly" onclick="setReportPeriod('weekly')" class="py-1.5 text-xs font-semibold rounded-lg text-amber-800 transition">รายสัปดาห์</button>
+          <button type="button" id="repPeriod_monthly" onclick="setReportPeriod('monthly')" class="py-1.5 text-xs font-semibold rounded-lg text-amber-800 transition">รายเดือน</button>
+          <button type="button" id="repPeriod_all" onclick="setReportPeriod('all')" class="py-1.5 text-xs font-semibold rounded-lg text-amber-800 transition">ทั้งหมด</button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div id="repDateWrapper">
+            <label class="block text-[11px] text-gray-500 mb-1">เลือกวันที่อ้างอิง</label>
+            <input type="date" id="reportRefDate" onchange="loadAdminReport()" class="w-full px-2.5 py-1.5 rounded-xl border border-gray-300 text-xs outline-none bg-gray-50">
+          </div>
+          <div>
+            <label class="block text-[11px] text-gray-500 mb-1">นับยอดตาม</label>
+            <select id="reportDateBasis" onchange="loadAdminReport()" class="w-full px-2.5 py-1.5 rounded-xl border border-gray-300 text-xs outline-none bg-gray-50">
+              <option value="delivery">วันรอบจัดส่ง</option>
+              <option value="order">วันที่ลูกค้ากดสั่ง</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="reportPeriodBadge" class="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200/70 rounded-xl px-3 py-2 text-center">-</div>
+      </div>
+
+      <!-- KPI ยอดเงินและจำนวน -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-emerald-200 col-span-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs text-gray-500 font-medium">💰 ยอดขายรวม (ไม่รวมยกเลิก)</span>
+            <span class="text-[11px] text-gray-400">เฉลี่ย <b id="repAvgOrder" class="text-gray-700">0</b> ฿/บิล</span>
+          </div>
+          <div class="text-2xl font-bold text-emerald-700 mt-0.5"><span id="repTotalRevenue">0</span> <span class="text-sm font-medium">บาท</span></div>
+          <div class="flex items-center gap-3 mt-2 pt-2 border-t border-gray-100 text-[11px]">
+            <span class="text-emerald-700">✅ ชำระแล้ว: <b id="repPaidRevenue">0</b> ฿</span>
+            <span class="text-amber-700">⏳ รอรับเงิน: <b id="repPendingRevenue">0</b> ฿</span>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-blue-100 text-center">
+          <div class="text-[11px] text-gray-500">🛍️ จำนวนซองรวม</div>
+          <div class="text-xl font-bold text-blue-700 mt-0.5"><span id="repTotalPacks">0</span> <span class="text-xs font-normal">ซอง</span></div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-amber-100 text-center">
+          <div class="text-[11px] text-gray-500">🧾 ออร์เดอร์ / ลูกค้า</div>
+          <div class="text-xl font-bold text-amber-800 mt-0.5"><span id="repTotalOrders">0</span> <span class="text-xs font-normal text-gray-500">/ <span id="repUniqueCust">0</span> คน</span></div>
+        </div>
+      </div>
+
+      <!-- กราฟและตารางเปรียบเทียบ รายวัน / รายสัปดาห์ -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-amber-100 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="font-bold text-sm text-amber-900">📈 ยอดขายย้อนหลัง</h3>
+          <div class="flex bg-gray-100 p-0.5 rounded-lg text-[11px]">
+            <button type="button" id="trendBtn_daily" onclick="switchTrendChart('daily')" class="px-2.5 py-1 rounded-md font-semibold bg-white text-amber-800 shadow-sm">รายวัน (7 วัน)</button>
+            <button type="button" id="trendBtn_weekly" onclick="switchTrendChart('weekly')" class="px-2.5 py-1 rounded-md font-semibold text-gray-600">รายสัปดาห์ (6 สัปดาห์)</button>
+          </div>
+        </div>
+
+        <div class="relative h-48 w-full">
+          <canvas id="reportTrendCanvas"></canvas>
+        </div>
+
+        <div id="reportTrendTable" class="divide-y divide-gray-100 text-xs border-t border-gray-100 pt-2"></div>
+      </div>
+
+      <!-- สรุปแยกรสชาติ + ยอดเงิน -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-amber-100 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="font-bold text-sm text-amber-900">🍘 ยอดขายแยกรสชาติ</h3>
+          <span id="repFlavorCountLabel" class="text-[11px] text-gray-400">0 รสชาติ</span>
+        </div>
+        <div id="reportFlavorBreakdown" class="space-y-2.5"></div>
+      </div>
+
+      <!-- จัดอันดับลูกค้าสั่งบ่อย / สั่งเยอะสุด -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-amber-100 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="font-bold text-sm text-amber-900">👑 อันดับลูกค้า VIP</h3>
+          <div class="flex bg-amber-50 p-0.5 rounded-lg text-[11px] border border-amber-100">
+            <button type="button" id="custRankBtn_freq" onclick="switchCustomerRankTab('freq')" class="px-2.5 py-1 rounded-md font-semibold bg-amber-600 text-white shadow-sm">🔁 สั่งบ่อยสุด</button>
+            <button type="button" id="custRankBtn_vol" onclick="switchCustomerRankTab('vol')" class="px-2.5 py-1 rounded-md font-semibold text-amber-800">🏆 สั่งเยอะสุด</button>
+          </div>
+        </div>
+        <div id="reportCustomerRankList" class="divide-y divide-gray-100"></div>
+      </div>
+    </div>
+
+    <!-- แท็บ 3: ลูกค้าไลน์ -->
     <div id="adminTabFriends" class="hidden space-y-3">
       <div class="bg-white rounded-2xl p-4 shadow-sm border border-amber-100 flex items-center justify-between">
         <div>
@@ -290,7 +383,7 @@
       <div id="adminFriendsList" class="space-y-2.5"></div>
     </div>
 
-    <!-- แท็บ 3: รสชาติ & จำนวนสต๊อกรายรส -->
+    <!-- แท็บ 4: รสชาติ & จำนวนสต๊อกรายรส -->
     <div id="adminTabFlavors" class="hidden space-y-4">
       <div class="bg-white rounded-2xl p-4 shadow-sm border border-amber-100 space-y-3">
         <div class="flex items-center justify-between gap-2">
@@ -313,7 +406,7 @@
       </div>
     </div>
 
-    <!-- แท็บ 4: ตั้งค่า -->
+    <!-- แท็บ 5: ตั้งค่า -->
     <div id="adminTabSettings" class="hidden space-y-4">
       <div id="adminStatusAlert" class="hidden rounded-2xl p-3.5 text-xs font-medium border"></div>
       <div class="bg-white rounded-2xl p-4 shadow-sm border border-amber-100 space-y-4">
@@ -498,7 +591,7 @@
   <script>
     // ================= การตั้งค่าเชื่อมต่อระบบ =================
     var LIFF_ID = '2012894990-gnGQfuIf';
-    var GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzXSmvcvQYGsuRuAyKbgw4-qPtRQXxTu3d74V9gWbj0G1yUIbQkBa_yZH_IEBY6oZKifA/exec';
+    var GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyaC6RIdzD-aQkiUeofHxMj6MGOcBCUMy0tsp428SO8jlfzBihTSUGDb6ogN5L0_T0hAQ/exec';
     var FALLBACK_LINE_OA_ID = '@449mlynb';
     // ========================================================
 
@@ -521,6 +614,13 @@
     var activePaymentOrder = null;
     var pendingSlipBase64 = '';
     var pendingSlipMime = 'image/jpeg';
+
+    // ตัวแปรระบบรายงานสรุปยอด
+    var reportPeriod = 'daily';
+    var reportTrendMode = 'daily';
+    var reportCustomerTab = 'freq';
+    var reportDataCache = null;
+    var reportChartInstance = null;
 
     function setLoading(show, text) {
       var el = document.getElementById('loadingOverlay');
@@ -786,7 +886,6 @@
       document.getElementById('displayRoundNote').textContent = s.round_note || '';
       document.getElementById('priceTag').textContent = 'ซองละ ' + (s.price_per_pack || 25) + ' ฿';
 
-      // จัดการตัวเลือกจ่ายตอนรับสินค้า
       var allowCod = (s.allow_cod !== false);
       var codRow = document.getElementById('codOptionRow');
       if (codRow) codRow.classList.toggle('hidden', !allowCod);
@@ -1206,7 +1305,6 @@
       }
     }
 
-    /* บีบอัดรูปสลิปฝั่งหน้าเว็บก่อนอัปโหลดเพื่อให้ส่งไวบนมือถือ */
     function onSelectSlipFile(input) {
       var file = input && input.files && input.files[0];
       if (!file) {
@@ -1444,6 +1542,7 @@
     function switchAdminTab(tab) {
       var tabs = {
         orders: { panel: 'adminTabOrders', btn: 'tabOrdersBtn' },
+        reports: { panel: 'adminTabReports', btn: 'tabReportsBtn' },
         friends: { panel: 'adminTabFriends', btn: 'tabFriendsBtn' },
         flavors: { panel: 'adminTabFlavors', btn: 'tabFlavorsBtn' },
         settings: { panel: 'adminTabSettings', btn: 'tabSettingsBtn' }
@@ -1454,10 +1553,288 @@
         var active = (k === tab);
         document.getElementById(tabs[k].panel).classList.toggle('hidden', !active);
         document.getElementById(tabs[k].btn).className = active
-          ? 'py-2 text-[11px] sm:text-xs font-semibold rounded-lg bg-white text-amber-800 shadow-sm transition'
-          : 'py-2 text-[11px] sm:text-xs font-semibold rounded-lg text-amber-700 transition';
+          ? 'py-2 text-[10px] sm:text-xs font-semibold rounded-lg bg-white text-amber-800 shadow-sm transition'
+          : 'py-2 text-[10px] sm:text-xs font-semibold rounded-lg text-amber-700 transition';
+      }
+      if (tab === 'reports') {
+        var refInp = document.getElementById('reportRefDate');
+        if (refInp && !refInp.value) {
+          var defDate = (appData.settings && appData.settings.delivery_date) ? appData.settings.delivery_date : new Date().toISOString().slice(0, 10);
+          refInp.value = defDate;
+        }
+        loadAdminReport();
       }
     }
+
+    /* ==================== ระบบรายงานสรุปยอดแอดมิน ==================== */
+
+    function setReportPeriod(period) {
+      reportPeriod = period;
+      var list = ['daily', 'weekly', 'monthly', 'all'];
+      for (var i = 0; i < list.length; i++) {
+        var p = list[i];
+        var btn = document.getElementById('repPeriod_' + p);
+        if (btn) {
+          btn.className = (p === period)
+            ? 'py-1.5 text-xs font-semibold rounded-lg bg-amber-600 text-white shadow-sm transition'
+            : 'py-1.5 text-xs font-semibold rounded-lg text-amber-800 transition';
+        }
+      }
+      var dateWrap = document.getElementById('repDateWrapper');
+      if (dateWrap) {
+        dateWrap.classList.toggle('opacity-40', period === 'all');
+        dateWrap.classList.toggle('pointer-events-none', period === 'all');
+      }
+      if (period === 'weekly') {
+        reportTrendMode = 'weekly';
+      } else if (period === 'daily') {
+        reportTrendMode = 'daily';
+      }
+      loadAdminReport();
+    }
+
+    function loadAdminReport() {
+      var refDate = document.getElementById('reportRefDate').value || '';
+      var dateBasis = document.getElementById('reportDateBasis').value || 'delivery';
+
+      setLoading(true, 'กำลังคำนวณสรุปยอดขาย...');
+      callApi('getAdminReport', {
+        pin: adminPin,
+        period: reportPeriod,
+        refDate: refDate,
+        dateBasis: dateBasis
+      })
+        .then(function(res) {
+          setLoading(false);
+          if (!res || !res.success) {
+            return showAlertBox({ icon: 'error', title: 'ผิดพลาด', text: (res && res.message) ? res.message : 'โหลดรายงานไม่สำเร็จ' });
+          }
+          reportDataCache = res;
+          if (res.refDate && !document.getElementById('reportRefDate').value) {
+            document.getElementById('reportRefDate').value = res.refDate;
+          }
+          renderAdminReport();
+        })
+        .catch(function(err) {
+          setLoading(false);
+          showAlertBox({ icon: 'error', title: 'ผิดพลาด', text: err && err.message ? err.message : String(err) });
+        });
+    }
+
+    function renderAdminReport() {
+      if (!reportDataCache) return;
+      var r = reportDataCache;
+      var k = r.kpis || {};
+
+      document.getElementById('reportPeriodBadge').textContent = '📅 ' + (r.periodLabel || '-');
+      document.getElementById('repTotalRevenue').textContent = Number(k.totalRevenue || 0).toLocaleString();
+      document.getElementById('repPaidRevenue').textContent = Number(k.paidRevenue || 0).toLocaleString();
+      document.getElementById('repPendingRevenue').textContent = Number(k.pendingRevenue || 0).toLocaleString();
+      document.getElementById('repAvgOrder').textContent = Number(k.avgOrderValue || 0).toLocaleString();
+      document.getElementById('repTotalPacks').textContent = Number(k.totalPacks || 0).toLocaleString();
+      document.getElementById('repTotalOrders').textContent = Number(k.totalOrders || 0).toLocaleString();
+      document.getElementById('repUniqueCust').textContent = Number(k.uniqueCustomers || 0).toLocaleString();
+
+      renderReportTrend();
+      renderReportFlavors();
+      renderReportCustomers();
+    }
+
+    function switchTrendChart(mode) {
+      reportTrendMode = mode;
+      renderReportTrend();
+    }
+
+    function renderReportTrend() {
+      if (!reportDataCache) return;
+      var isWeekly = (reportTrendMode === 'weekly');
+
+      document.getElementById('trendBtn_daily').className = !isWeekly
+        ? 'px-2.5 py-1 rounded-md font-semibold bg-white text-amber-800 shadow-sm'
+        : 'px-2.5 py-1 rounded-md font-semibold text-gray-600';
+      document.getElementById('trendBtn_weekly').className = isWeekly
+        ? 'px-2.5 py-1 rounded-md font-semibold bg-white text-amber-800 shadow-sm'
+        : 'px-2.5 py-1 rounded-md font-semibold text-gray-600';
+
+      var rows = isWeekly ? (reportDataCache.weeklyTrend || []) : (reportDataCache.dailyTrend || []);
+      var labels = [];
+      var revenues = [];
+      var packsArr = [];
+      for (var i = 0; i < rows.length; i++) {
+        labels.push(isWeekly ? rows[i].shortLabel : rows[i].label);
+        revenues.push(rows[i].revenue || 0);
+        packsArr.push(rows[i].packs || 0);
+      }
+
+      var canvas = document.getElementById('reportTrendCanvas');
+      if (canvas && typeof Chart !== 'undefined') {
+        if (reportChartInstance) {
+          reportChartInstance.destroy();
+          reportChartInstance = null;
+        }
+        reportChartInstance = new Chart(canvas.getContext('2d'), {
+          type: 'bar',
+          data: {
+            labels: labels,
+            datasets: [{
+              label: 'ยอดขาย (บาท)',
+              data: revenues,
+              backgroundColor: 'rgba(217, 119, 6, 0.85)',
+              borderRadius: 6,
+              maxBarThickness: 32
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                callbacks: {
+                  label: function(ctx) {
+                    var idx = ctx.dataIndex;
+                    return Number(ctx.raw || 0).toLocaleString() + ' บาท (' + packsArr[idx] + ' ซอง)';
+                  }
+                }
+              }
+            },
+            scales: {
+              y: { beginAtZero: true, ticks: { font: { size: 10 } } },
+              x: { ticks: { font: { size: 10 } } }
+            }
+          }
+        });
+      }
+
+      var tableEl = document.getElementById('reportTrendTable');
+      tableEl.innerHTML = '';
+      for (var j = rows.length - 1; j >= 0; j--) {
+        var item = rows[j];
+        var hasSales = item.revenue > 0;
+        tableEl.innerHTML +=
+          '<div class="py-1.5 flex items-center justify-between gap-2 ' + (hasSales ? 'text-gray-800' : 'text-gray-400') + '">' +
+            '<span class="font-medium truncate">' + escapeHtml(item.label) + '</span>' +
+            '<div class="flex items-center gap-2.5 flex-shrink-0">' +
+              '<span class="text-[11px] text-gray-500">' + item.orders + ' บิล • ' + item.packs + ' ซอง</span>' +
+              '<span class="font-bold min-w-[68px] text-right ' + (hasSales ? 'text-emerald-700' : 'text-gray-400') + '">' + Number(item.revenue || 0).toLocaleString() + ' ฿</span>' +
+            '</div>' +
+          '</div>';
+      }
+    }
+
+    function renderReportFlavors() {
+      var list = (reportDataCache && reportDataCache.flavorStats) ? reportDataCache.flavorStats : [];
+      document.getElementById('repFlavorCountLabel').textContent = list.length + ' รสชาติ';
+      var el = document.getElementById('reportFlavorBreakdown');
+      el.innerHTML = '';
+
+      if (list.length === 0) {
+        el.innerHTML = '<div class="text-center text-xs text-gray-400 py-4">ยังไม่มียอดขายในช่วงเวลานี้</div>';
+        return;
+      }
+
+      var maxQty = list[0].qty || 1;
+      for (var i = 0; i < list.length; i++) {
+        var f = list[i];
+        var barPct = Math.max(4, Math.round((f.qty / maxQty) * 100));
+        var medal = i === 0 ? '🥇' : (i === 1 ? '🥈' : (i === 2 ? '🥉' : (i + 1) + '.'));
+
+        el.innerHTML +=
+          '<div class="space-y-1">' +
+            '<div class="flex items-center justify-between text-xs gap-2">' +
+              '<div class="flex items-center gap-1.5 min-w-0">' +
+                '<span class="font-bold text-amber-800 w-5 text-center flex-shrink-0">' + medal + '</span>' +
+                '<span class="truncate font-semibold text-gray-800">' + escapeHtml(f.icon) + ' รส' + escapeHtml(f.name) + '</span>' +
+              '</div>' +
+              '<div class="flex items-center gap-2 flex-shrink-0">' +
+                '<span class="font-bold text-amber-900">' + f.qty.toLocaleString() + ' ซอง</span>' +
+                '<span class="text-emerald-700 font-bold min-w-[64px] text-right">' + Number(f.revenue || 0).toLocaleString() + ' ฿</span>' +
+              '</div>' +
+            '</div>' +
+            '<div class="flex items-center gap-2">' +
+              '<div class="flex-1 bg-amber-100/70 rounded-full h-2 overflow-hidden">' +
+                '<div class="bg-gradient-to-r from-amber-500 to-orange-500 h-2 rounded-full" style="width: ' + barPct + '%"></div>' +
+              '</div>' +
+              '<span class="text-[10px] text-gray-400 w-8 text-right">' + f.percent + '%</span>' +
+            '</div>' +
+          '</div>';
+      }
+    }
+
+    function switchCustomerRankTab(tab) {
+      reportCustomerTab = tab;
+      renderReportCustomers();
+    }
+
+    function renderReportCustomers() {
+      var isFreq = (reportCustomerTab === 'freq');
+      document.getElementById('custRankBtn_freq').className = isFreq
+        ? 'px-2.5 py-1 rounded-md font-semibold bg-amber-600 text-white shadow-sm'
+        : 'px-2.5 py-1 rounded-md font-semibold text-amber-800';
+      document.getElementById('custRankBtn_vol').className = !isFreq
+        ? 'px-2.5 py-1 rounded-md font-semibold bg-amber-600 text-white shadow-sm'
+        : 'px-2.5 py-1 rounded-md font-semibold text-amber-800';
+
+      var list = [];
+      if (reportDataCache) {
+        list = isFreq ? (reportDataCache.topFrequentCustomers || []) : (reportDataCache.topVolumeCustomers || []);
+      }
+
+      var el = document.getElementById('reportCustomerRankList');
+      el.innerHTML = '';
+
+      if (list.length === 0) {
+        el.innerHTML = '<div class="text-center text-xs text-gray-400 py-5">ยังไม่มีข้อมูลลูกค้าในช่วงเวลานี้</div>';
+        return;
+      }
+
+      for (var i = 0; i < list.length; i++) {
+        var c = list[i];
+        var medal = i === 0 ? '🥇' : (i === 1 ? '🥈' : (i === 2 ? '🥉' : '#' + (i + 1)));
+        var avatar = c.pictureUrl
+          ? '<img src="' + escapeHtml(c.pictureUrl) + '" class="w-9 h-9 rounded-full object-cover border border-emerald-200 flex-shrink-0">'
+          : '<div class="w-9 h-9 rounded-full bg-amber-100 text-amber-800 font-bold text-xs flex items-center justify-center flex-shrink-0">' + medal + '</div>';
+
+        var highlightHtml = isFreq
+          ? '<div class="text-sm font-bold text-amber-800">' + c.orderCount + ' ครั้ง</div><div class="text-[11px] text-emerald-700 font-semibold">' + c.totalPacks + ' ซอง • ' + Number(c.totalRevenue || 0).toLocaleString() + ' ฿</div>'
+          : '<div class="text-sm font-bold text-emerald-700">' + c.totalPacks + ' ซอง</div><div class="text-[11px] text-amber-800 font-semibold">' + Number(c.totalRevenue || 0).toLocaleString() + ' ฿ • ' + c.orderCount + ' ครั้ง</div>';
+
+        el.innerHTML +=
+          '<div class="py-2.5 flex items-center justify-between gap-2">' +
+            '<div class="flex items-center gap-2.5 min-w-0">' +
+              '<span class="text-sm font-bold w-6 text-center flex-shrink-0">' + medal + '</span>' +
+              avatar +
+              '<div class="min-w-0">' +
+                '<div class="text-sm font-bold text-gray-800 truncate">' + escapeHtml(c.customerName) + '</div>' +
+                '<div class="text-[11px] text-gray-500 truncate">รสโปรด: ' + escapeHtml(c.topFlavorIcon) + ' รส' + escapeHtml(c.topFlavor) + '</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="text-right flex-shrink-0">' + highlightHtml + '</div>' +
+          '</div>';
+      }
+    }
+
+    function sendReportToLine() {
+      var refDate = document.getElementById('reportRefDate').value || '';
+      var dateBasis = document.getElementById('reportDateBasis').value || 'delivery';
+      setLoading(true, 'กำลังส่งรายงานสรุปเข้า LINE...');
+      callApi('sendReportSummaryToLine', {
+        pin: adminPin,
+        period: reportPeriod,
+        refDate: refDate,
+        dateBasis: dateBasis
+      })
+        .then(function(res) {
+          setLoading(false);
+          showAlertBox({ icon: res.success ? 'success' : 'error', title: res.success ? 'ส่งสำเร็จ' : 'ส่งไม่สำเร็จ', text: res.message });
+        })
+        .catch(function(err) {
+          setLoading(false);
+          showAlertBox({ icon: 'error', title: 'ผิดพลาด', text: err && err.message ? err.message : String(err) });
+        });
+    }
+
+    /* ==================== จัดการรสชาติ/สต๊อก & ออร์เดอร์ ==================== */
 
     function renderAdminFlavorToggles() {
       var container = document.getElementById('adminFlavorToggleList');
